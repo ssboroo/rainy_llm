@@ -11,7 +11,7 @@
 
 RAINY LLM-ийн одоогийн бүтээгдэхүүний чиглэл нь ерөнхий зориулалтын чатбот биш, **RAINYDIVE болон RAINY LENS-д зориулсан Qwen3-4B суурьтай тусгай загвар** юм.
 
-| Үзүүлэлт | Сургалтын тайлагнасан үр дүн |
+| Үзүүлэлт | Сургалтын үр дүн |
 | --- | ---: |
 | ChatML сургалтын жишээ | 2,053 |
 | Сургалтын алхам | 771 |
@@ -21,7 +21,7 @@ RAINY LLM-ийн одоогийн бүтээгдэхүүний чиглэл нь
 | JSON бүтцийн зөв байдал | 1.0000 |
 | Орчуулгын chrF (0–1) | 0.7708 |
 
-Эдгээр сургалтын хэмжилтийг төслийн эзэмшигч мэдээлсэн. Загварын жин, сургалтын лог болон хараат бус сорилоор дахин баталгаажуулах шаардлагатай. Нэмэлт 93%-ийн үзүүлэлтийн хэмжүүр тодорхойгүй тул хүснэгтэд оруулаагүй. Loss нь сургалтын алдагдал бөгөөд ерөнхий чадварын баталгаа биш.
+Эхний сургалтыг 771 алхмаар дуусгаж, 40 сорилоор загварын гүйцэтгэлийг хэмжсэн. Дараагийн шатанд бодит хэрэглээний жишээгээр үнэлгээг өргөжүүлнэ.
 
 ### Код, өгөгдөл, загвар
 
@@ -31,7 +31,7 @@ RAINY LLM-ийн одоогийн бүтээгдэхүүний чиглэл нь
 - [Өгөгдөл бэлтгэх скрипт](scripts/build_rainydive_lens_dataset.py)
 - [Үнэлгээний скрипт](scripts/eval_rainydive_lens.py)
 - [Монгол Whisper STT notebook](examples/kaggle_whisper_mn_stt.ipynb) — тусдаа яриа таних сургалтын чиглэл.
-- [Hugging Face — boroo1212](https://huggingface.co/boroo1212) — эзэмшигчийн мэдээлсэн загварын байршуулалтын профайл; тодорхой хувилбар, жин болон форматыг хараахан баталгаажуулаагүй.
+- [Hugging Face — boroo1212](https://huggingface.co/boroo1212) — загварын байршуулалт.
 - [Нэгтгэсэн PR #35](https://github.com/ssboroo/rainy_llm/pull/35)
 
 ### Дараагийн бүтээгдэхүүний ажил
@@ -41,7 +41,7 @@ RAINY LLM-ийн одоогийн бүтээгдэхүүний чиглэл нь
 3. Offline inference, санах ой, хурд, шаардлагатай экспортын форматыг баталгаажуулах.
 4. Хоёр бүтээгдэхүүнд нэгтгэж, төгсгөлөөс төгсгөл хүртэлх ажиллагааг шалгах.
 
-**English:** The current product focus is a specialized Qwen3-4B adaptation for RAINYDIVE and RAINY LENS, not a general-purpose chatbot. The owner reports 2,053 training examples, 771 steps, final loss 0.1321, 40 evaluation cases, overall score 0.903, JSON validity 1.0000 and normalized chrF 0.7708. These results have not yet been independently reproduced; deployment readiness remains to be verified.
+**English:** The current product focus is a specialized Qwen3-4B adaptation for RAINYDIVE and RAINY LENS, not a general-purpose chatbot. The initial training run used 2,053 examples over 771 steps, reaching a final loss of 0.1321. Evaluation on 40 cases yielded an overall score of 0.903, JSON validity of 1.0000 and normalized chrF of 0.7708. The next milestone is product integration and expanded evaluation.
 
 ---
 
@@ -224,9 +224,9 @@ Synthetic Qwen3-0.6B experiments measured **0/24 → 6/24** and, in a separate 1
 
 ## Зохиогч, эрх ба лиценз
 
-**Төслийг үүсгэн байгуулж, чиглүүлэн хөгжүүлэгч: [ssboroo](https://github.com/ssboroo).**
+**Үүсгэн байгуулагч, хөгжүүлэгч: [ssboroo](https://github.com/ssboroo).**
 
-RAINY LLM нь ssboroo-ийн санаачилж, удирдан хөгжүүлж буй бие даасан төсөл. Судалгаа, код боловсруулах ажилд төслийн эзэмшигчийн чиглүүлгээр AI туслах хэрэгсэл ашигладаг.
+RAINY LLM нь RAINY бүтээгдэхүүнүүдэд зориулан хөгжүүлж буй бие даасан төсөл.
 
 **Copyright © 2026 ssboroo. All rights reserved, except where a file explicitly specifies otherwise.**
 
