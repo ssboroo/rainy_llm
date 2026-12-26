@@ -1,11 +1,53 @@
 # RAINY LLM
 
-**Бие даан ажиллах Монгол хэлний загварыг өгөгдөл, бодит сургалт, давтан хэмжилтээр хөгжүүлэх төсөл.**
+**RAINYDIVE болон RAINY LENS-д зориулсан Монгол хэлний тусгай загварын хөгжүүлэлт.**
 
 [![CPU checks](https://github.com/ssboroo/rainy_llm/actions/workflows/cpu-checks.yml/badge.svg)](https://github.com/ssboroo/rainy_llm/actions/workflows/cpu-checks.yml)
 [![Bulk corpus](https://github.com/ssboroo/rainy_llm/actions/workflows/bulk-corpus.yml/badge.svg)](https://github.com/ssboroo/rainy_llm/actions/workflows/bulk-corpus.yml)
 
 [Өгөгдөл](#өгөгдлийн-сан) · [Туршилтын үр дүн](#бодитоор-хийсэн-туршилтууд) · [Эхлэх](#ажиллуулж-эхлэх) · [Дараагийн ажил](#дараагийн-ажил) · [English](#english-summary)
+
+## 2026-12-26 — RAINYDIVE / RAINY LENS тусгай загвар
+
+RAINY LLM-ийн одоогийн бүтээгдэхүүний чиглэл нь ерөнхий зориулалтын чатбот биш, **RAINYDIVE болон RAINY LENS-д зориулсан Qwen3-4B суурьтай тусгай загвар** юм.
+
+| Үзүүлэлт | Сургалтын тайлагнасан үр дүн |
+| --- | ---: |
+| ChatML сургалтын жишээ | 2,053 |
+| Сургалтын алхам | 771 |
+| Эцсийн training loss | 0.1321 |
+| Үнэлгээний сорил | 40 |
+| Нийт үнэлгээ | 0.903 |
+| JSON бүтцийн зөв байдал | 1.0000 |
+| Орчуулгын chrF (0–1) | 0.7708 |
+
+Эдгээр сургалтын хэмжилтийг төслийн эзэмшигч мэдээлсэн. Загварын жин, сургалтын лог болон хараат бус сорилоор дахин баталгаажуулах шаардлагатай. Нэмэлт 93%-ийн үзүүлэлтийн хэмжүүр тодорхойгүй тул хүснэгтэд оруулаагүй. Loss нь сургалтын алдагдал бөгөөд ерөнхий чадварын баталгаа биш.
+
+### Код, өгөгдөл, загвар
+
+- [SFT сургалтын өгөгдөл](datasets/rainydive_lens_sft.jsonl)
+- [Үнэлгээний өгөгдөл](evaluation/rainydive_lens_eval.jsonl)
+- [Qwen3-4B / Unsloth / Kaggle notebook](examples/kaggle_unsloth_qwen3_4b_rainydive_lens.ipynb)
+- [Өгөгдөл бэлтгэх скрипт](scripts/build_rainydive_lens_dataset.py)
+- [Үнэлгээний скрипт](scripts/eval_rainydive_lens.py)
+- [Монгол Whisper STT notebook](examples/kaggle_whisper_mn_stt.ipynb) — тусдаа яриа таних сургалтын чиглэл.
+- [Hugging Face — boroo1212](https://huggingface.co/boroo1212) — эзэмшигчийн мэдээлсэн загварын байршуулалтын профайл; тодорхой хувилбар, жин болон форматыг хараахан баталгаажуулаагүй.
+- [Нэгтгэсэн PR #35](https://github.com/ssboroo/rainy_llm/pull/35)
+
+### Дараагийн бүтээгдэхүүний ажил
+
+1. Сургасан хувилбар, суурь загварын revision, лиценз, сургалтын лог, үнэлгээний тайланг model card-д бүртгэх.
+2. Сургалтаас тусгаарласан бодит RAINYDIVE / RAINY LENS жишээгээр JSON schema, орчуулга, даалгаврын гүйцэтгэлийг шалгах.
+3. Offline inference, санах ой, хурд, шаардлагатай экспортын форматыг баталгаажуулах.
+4. Хоёр бүтээгдэхүүнд нэгтгэж, төгсгөлөөс төгсгөл хүртэлх ажиллагааг шалгах.
+
+**English:** The current product focus is a specialized Qwen3-4B adaptation for RAINYDIVE and RAINY LENS, not a general-purpose chatbot. The owner reports 2,053 training examples, 771 steps, final loss 0.1321, 40 evaluation cases, overall score 0.903, JSON validity 1.0000 and normalized chrF 0.7708. These results have not yet been independently reproduced; deployment readiness remains to be verified.
+
+---
+
+## Өмнөх судалгааны архив (2026-10-28)
+
+Доорх хэсэг нь өмнөх ерөнхий Монгол хэлний судалгааны түүхэн snapshot бөгөөд одоогийн тусгай загварын төлөвийг илэрхийлэхгүй.
 
 > **2026-10-28-ны төлөв:** бодит CPU LoRA сургалт, checkpoint сэргээх болон шинэ процессоор inference дахин шалгах туршилт хийгдсэн. Эдгээр нь хиймэл жишээтэй, жижиг оношлох туршилтууд. **Хүний хянасан Монгол корпус дээр сургасан нийтэд ашиглуулах RAINY загвар, бэлэн чат үйлчилгээ, API/Docker release гараагүй.**
 
@@ -194,4 +236,4 @@ RAINY LLM нь ssboroo-ийн санаачилж, удирдан хөгжүүл�
 
 ---
 
-**Баримтжуулалтын огноо:** 2026-10-28 (Asia/Ulaanbaatar). Тоон үзүүлэлтүүд нь шалгасан snapshot; бодит шинэчлэлтийг manifest, огноотой судалгааны тайлан болон Actions-оос харна.
+**Баримтжуулалтын огноо:** 2026-12-26 (Asia/Ulaanbaatar). Тоон үзүүлэлтүүд нь шалгасан snapshot; бодит шинэчлэлтийг manifest, огноотой судалгааны тайлан болон Actions-оос харна.
