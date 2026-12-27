@@ -1,0 +1,68 @@
+"""Execute validated RainyDive plans through explicitly registered handlers."""
+from dataclasses import dataclass
+from typing import Callable, Literal
+import json
+
+from scripts.build_rainydive_lens_dataset import validate_dive_json
+
+
+@dataclass(frozen=True)
+class ActionHandler:
+    run: Callable[[dict], Literal["applied", "failed", "retryable_no_effect"]]
+    verify: Callable[[dict], bool]
+    requires_confirmation: bool = True
+    retry_safe: bool = False
+
+
+@dataclass(frozen=True)
+class PlanResult:
+    completed: int
+    status: str
+
+
+# Only these actions may run without confirmation when the host opts in.
+LOW_RISK = frozenset({
+    "minimize_window", "maximize_window", "restore_window",
+    "volume_up", "volume_down", "set_volume", "mute", "unmute",
+    "brightness_up", "brightness_down", "zoom_in", "zoom_out",
+})
+
+
+def execute_plan(
+    text: str,
+    handlers: dict[str, ActionHandler],
+    confirm: Callable[[str, dict], bool] | None = None,
+) -> PlanResult:
+    """Stop at the first failure. completed counts verified steps only."""
+    if validate_dive_json(text):
+        return PlanResult(0, "invalid_plan")
+
+    plan = json.loads(text)
+    steps = plan.get("steps", [plan])
+    if len(steps) > 20:
+        return PlanResult(0, "invalid_plan")
+    resolved = []
+    for step in steps:
+        action = step["action"]
+        handler = handlers.get(action)
+        if action == "unknown" or handler is None:
+            return PlanResult(0, "unsupported_action")
+        resolved.append((action, step["params"], handler))
+
+    for index, (action, params, handler) in enumerate(resolved):
+        try:
+            if handler.requires_confirmation or action not in LOW_RISK:
+                if confirm is None or confirm(action, dict(params)) is not True:
+                    return PlanResult(index, "confirmation_required")
+
+            outcome = handler.run(dict(params))
+            if outcome == "retryable_no_effect" and handler.retry_safe and action in LOW_RISK:
+                outcome = handler.run(dict(params))
+            if outcome != "applied":
+                return PlanResult(index, "action_failed")
+            if handler.verify(dict(params)) is not True:
+                return PlanResult(index, "verification_failed")
+        except Exception:
+            return PlanResult(index, "handler_error")
+
+    return PlanResult(len(steps), "completed")
