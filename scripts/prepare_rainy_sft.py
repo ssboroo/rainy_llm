@@ -26,11 +26,25 @@ def main() -> int:
         parser.error("no training additions found")
     rows = baseline + additions
     try:
-        report = validate(rows, read_jsonl(args.eval))
+        primary = read_jsonl(args.eval)
+        report = validate(rows, primary)
+        held_keys = {normalize(row["messages"][1]["content"]) for row in primary}
+        held_ids = {row["id"] for row in primary}
         train_keys = {normalize(row["messages"][1]["content"]) for row in rows}
         for path in args.extra_eval:
-            for row in read_jsonl(path):
-                if normalize(row["messages"][1]["content"]) in train_keys:
+            extra = read_jsonl(path)
+            if not extra:
+                parser.error(f"Empty held-out file: {path}")
+            for row in extra:
+                key = normalize(row["messages"][1]["content"])
+                case_id = row["id"]
+                if not key or not isinstance(case_id, str) or not case_id.strip():
+                    parser.error(f"Missing held-out prompt or ID in {path}")
+                if key in held_keys or case_id in held_ids:
+                    parser.error(f"Duplicate held-out prompt or ID in {path}: {case_id}")
+                held_keys.add(key)
+                held_ids.add(case_id)
+                if key in train_keys:
                     report["errors"].append(f"Held-out overlap in {path}: {row.get('id')}")
     except (KeyError, TypeError, ValueError, IndexError) as exc:
         parser.error(f"Invalid dataset row: {exc}")
@@ -40,6 +54,7 @@ def main() -> int:
     write_jsonl(args.out, rows)
     print(json.dumps({
         "baseline": len(baseline),
+        "held_out": len(held_keys),
         "additions": len(additions),
         "rainydive": report["train_rainydive"],
         "rainylens": report["train_rainylens"],
