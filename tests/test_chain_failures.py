@@ -38,3 +38,18 @@ class ChainFailures(unittest.TestCase):
                 self.assertEqual((result.status, result.completed), (status, count))
                 self.assertEqual(calls, trace)
                 self.assertEqual(prompts, ["close_window"] if count >= 2 else [])
+
+
+    def test_invalid_later_handler_blocks_entire_plan(self):
+        calls = []
+        plan = json.dumps({"steps": [{"action": a, "params": {}}
+                                     for a in ("mute", "unmute")]})
+        good = ActionHandler(lambda p: calls.append(p) or "applied", lambda p: True, False)
+        for bad in (ActionHandler(None, good.verify),
+                    ActionHandler(good.run, None),
+                    ActionHandler(good.run, good.verify, None),
+                    ActionHandler(good.run, good.verify, False, "false")):
+            with self.subTest(handler=bad):
+                result = execute_plan(plan, {"mute": good, "unmute": bad})
+                self.assertEqual((result.completed, result.status), (0, "invalid_handler"))
+                self.assertEqual(calls, [])
