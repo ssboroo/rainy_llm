@@ -48,3 +48,28 @@ class ExecuteRainyDivePlanTest(unittest.TestCase):
         handlers = {"mute": ActionHandler(run, Mock(return_value=True), False, True)}
         self.assertEqual(execute_plan(plan("mute"), handlers), PlanResult(0, "handler_error"))
         run.assert_called_once_with({})
+
+    def test_malformed_later_step_never_runs_first_step(self):
+        run = Mock()
+        handlers = {"mute": ActionHandler(run, Mock(), False)}
+        for malformed in [
+            '{"action": [], "params": {}}',
+            '{"action": "mute", "action": "mute", "params": {}}',
+            '{"action": "set_volume", "params": {"level": 5, "level": 95}}',
+            '{"action": "snap_window", "params": {"side": []}}',
+        ]:
+            with self.subTest(step=malformed):
+                raw = '{"steps": [' + plan("mute") + ', ' + malformed + ']}'
+                self.assertEqual(execute_plan(raw, handlers), PlanResult(0, "invalid_plan"))
+        run.assert_not_called()
+
+    def test_retry_budget_and_risky_action(self):
+        for action, attempts in [("mute", 2), ("shutdown", 1)]:
+            with self.subTest(action=action):
+                run = Mock(return_value="retryable_no_effect")
+                verify = Mock()
+                handlers = {action: ActionHandler(run, verify, False, True)}
+                result = execute_plan(plan(action), handlers, lambda *_: True)
+                self.assertEqual(result, PlanResult(0, "action_failed"))
+                self.assertEqual(run.call_count, attempts)
+                verify.assert_not_called()
