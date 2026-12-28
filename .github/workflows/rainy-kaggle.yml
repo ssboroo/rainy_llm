@@ -1,0 +1,27 @@
+name: Train RainyDive and Lens on Kaggle
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - examples/kaggle_unsloth_qwen3_4b_rainydive_lens.ipynb
+permissions:
+  contents: read
+concurrency:
+  group: rainy-kaggle-training
+  cancel-in-progress: false
+jobs:
+  train:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: main
+      - run: python3 -m pip install 'kaggle>=2,<3'
+      - name: Submit changed training notebook
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: python3 scripts/submit_rainy_training.py
