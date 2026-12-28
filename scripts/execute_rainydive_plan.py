@@ -59,6 +59,12 @@ def execute_plan(
         handler = handlers.get(action)
         if action == "unknown" or handler is None:
             return PlanResult(0, "unsupported_action")
+        # Check the whole registry subset before any side effects.
+        if (not isinstance(handler, ActionHandler)
+                or not callable(handler.run) or not callable(handler.verify)
+                or type(handler.requires_confirmation) is not bool
+                or type(handler.retry_safe) is not bool):
+            return PlanResult(0, "invalid_handler")
         resolved.append((action, step["params"], handler))
 
     for index, (action, params, handler) in enumerate(resolved):
