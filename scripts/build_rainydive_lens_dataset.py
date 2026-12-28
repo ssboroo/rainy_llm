@@ -2730,6 +2730,30 @@ def dive_v2_extra(A, S):
         "нөгөөхийг нь", "тэрнийг", "үүнийг", "хийгээдэх", "явуул",
     ]:
         add(u, A("unknown"), "unknown_hard")
+    for phrase in ("word ruu shiljeed bugdiig huul", "ворд руу шилжээд бүгдийг хуул"):
+        add(phrase, S(A("switch_app", app="Word"), A("select_all"), A("copy")), "chain")
+    for phrase in ("excel ruu orood huulsnaa buulgaad hadgal", "эксел рүү шилжээд хуулснаа буулгаад хадгал"):
+        add(phrase, S(A("switch_app", app="Excel"), A("paste"), A("save")), "chain")
+    for phrase in ("photoshop ruu shiljeed shine davharga uusgeed buulga", "фотошоп руу шилжээд шинэ давхарга үүсгээд буулга"):
+        add(phrase, S(A("switch_app", app="Photoshop"), A("new_layer"), A("paste")), "chain")
+    for phrase in ("word ruu shiljeed suuliin uildlee butsaagaad hadgal", "ворд руу шилжээд сүүлийн үйлдлээ буцаагаад хадгал"):
+        add(phrase, S(A("switch_app", app="Word"), A("undo"), A("save")), "chain")
+    for phrase in ("excel ruu shiljeed hadgalaad hevle", "эксел рүү шилжээд хадгалаад хэвлэ"):
+        add(phrase, S(A("switch_app", app="Excel"), A("save"), A("print")), "chain")
+    for phrase in ("bugdiig songood huulaad tsonhoo jijigruul", "бүгдийг сонгоод хуулаад цонхоо жижигрүүл"):
+        add(phrase, S(A("select_all"), A("copy"), A("minimize_window")), "chain")
+    for phrase in ("hadgalaad tsonhoo jijigruuleed chrome nee", "хадгалаад цонхоо жижигрүүлээд хром нээ"):
+        add(phrase, S(A("save"), A("minimize_window"), A("open_app", app="Chrome")), "chain")
+    for phrase in ("duu tur zogsoogood 25 huvi bolgo", "дууг түр зогсоогоод 25 хувь болго"):
+        add(phrase, S(A("pause_media"), A("set_volume", level=25)), "chain")
+    for phrase in ("duug 35 huvid taaruulaad togluul", "дууны түвшнийг 35 хувьд тааруулаад тоглуул"):
+        add(phrase, S(A("set_volume", level=35), A("play_media")), "chain")
+    for phrase in ("chrome ruu shiljeed dooshoo guilge", "хром руу шилжээд доошоо гүйлгэ"):
+        add(phrase, S(A("switch_app", app="Chrome"), A("scroll", direction="down")), "chain")
+    for phrase in ("deeshee guilgeed delgetsiin zurag av", "дээшээ гүйлгээд дэлгэцийн зураг ав"):
+        add(phrase, S(A("scroll", direction="up"), A("screenshot")), "chain")
+    for phrase in ("suuliin uildlee dahin hiigeed hadgalaad hevle", "сүүлийн үйлдлээ дахин хийгээд хадгалаад хэвлэ"):
+        add(phrase, S(A("redo"), A("save"), A("print")), "chain")
     return items
 
 
@@ -2740,7 +2764,40 @@ def build_train(eval_rows: list):
     lens = build_lens()
     v1_dive, v1_lens = len(dive), len(lens)
     dive = dive + [(harmonize(u.strip()), obj, cat) for u, obj, cat in dive_v2_items(A, S) + dive_v2_extra(A, S)]
-    lens = lens + list(LENS_V2)
+    lens = lens + list(LENS_V2) + [
+        ("Repeat All Item Labels", "Бүх зүйлийн шошгыг давтах", "Excel"),
+        ("Do Not Repeat Item Labels", "Зүйлийн шошгыг давтахгүй байх", "Excel"),
+        ("Show in Compact Form", "Хураангуй хэлбэрээр харуулах", "Excel"),
+        ("Show in Outline Form", "Тойм хэлбэрээр харуулах", "Excel"),
+        ("Show in Tabular Form", "Хүснэгт хэлбэрээр харуулах", "Excel"),
+        ("Insert Blank Line after Each Item", "Зүйл бүрийн ард хоосон мөр оруулах", "Excel"),
+        ("Remove Blank Line after Each Item", "Зүйл бүрийн арын хоосон мөрийг арилгах", "Excel"),
+        ("Defer Layout Update", "Байршлын шинэчлэлтийг хойшлуулах", "Excel"),
+        ("Preserve cell formatting on update", "Шинэчлэх үед нүдний форматыг хадгалах", "Excel"),
+        ("Autofit column widths on update", "Шинэчлэх үед баганын өргөнийг автоматаар тохируулах", "Excel"),
+        ("Show items with no data", "Өгөгдөлгүй зүйлсийг харуулах", "Excel"),
+        ("Refresh data when opening the file", "Файл нээх үед өгөгдлийг шинэчлэх", "Excel"),
+        ("Rows to repeat at top", "Хуудас бүрийн дээд хэсэгт давтах мөрүүд", "Excel"),
+        ("Columns to repeat at left", "Хуудас бүрийн зүүн талд давтах баганууд", "Excel"),
+        ("Set Print Area", "Хэвлэх мужийг тохируулах", "Excel"),
+        ("Clear Print Area", "Хэвлэх мужийн тохиргоог арилгах", "Excel"),
+        ("Keep with next", "Дараагийн догол мөртэй нэг хуудсанд байлгах", "Word"),
+        ("Keep lines together", "Догол мөрийн бүх мөрийг нэг хуудсанд байлгах", "Word"),
+        ("Page break before", "Өмнө нь хуудас таслах", "Word"),
+        ("Suppress line numbers", "Мөрийн дугаарыг нуух", "Word"),
+        ("Don't hyphenate", "Үгийг үеэр таслахгүй байх", "Word"),
+        ("Different First Page", "Эхний хуудсыг өөрөөр тохируулах", "Word"),
+        ("Different Odd & Even Pages", "Сондгой, тэгш хуудсыг ялгаатай тохируулах", "Word"),
+        ("Link to Previous", "Өмнөх хэсэгтэй холбох", "Word"),
+        ("Allow row to break across pages", "Хүснэгтийн мөрийг хуудас дамнуулан хуваахыг зөвшөөрөх", "Word"),
+        ("Repeat Header Rows", "Гарчгийн мөрүүдийг давтах", "Word"),
+        ("Convert Text to Table", "Бичвэрийг хүснэгт болгох", "Word"),
+        ("Convert Table to Text", "Хүснэгтийг бичвэр болгох", "Word"),
+        ("Distribute Rows", "Мөрийн өндрийг тэнцүүлэх", "Word"),
+        ("Distribute Columns", "Баганын өргөнийг тэнцүүлэх", "Word"),
+        ("Update page numbers only", "Зөвхөн хуудасны дугаарыг шинэчлэх", "Word"),
+        ("Update entire table", "Агуулгын хүснэгтийг бүхэлд нь шинэчлэх", "Word"),
+    ]
     stats["v1_dive_candidates"] = v1_dive
     stats["v1_lens_candidates"] = v1_lens
     stats["dive_candidates"] = len(dive)
