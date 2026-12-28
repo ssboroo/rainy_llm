@@ -22,7 +22,13 @@ jobs:
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKENS }}
         run: |
-          test -n "$KAGGLE_API_TOKEN"
+          if [[ "$KAGGLE_API_TOKEN" =~ (^|[^[:alnum:]_])(KGAT_[0-9a-fA-F]{32})([^[:alnum:]_]|$) ]]; then
+            export KAGGLE_API_TOKEN="${BASH_REMATCH[2]}"
+            echo "::add-mask::$KAGGLE_API_TOKEN"
+          else
+            echo "::error::No valid Kaggle token found in the environment secret."
+            exit 1
+          fi
           kaggle kernels status borooboldkhuu/rainy-llm-qwen3-4b-rainydive-rainy-lens
   train:
     needs: verify
@@ -39,4 +45,12 @@ jobs:
       - name: Submit changed training notebook
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKENS }}
-        run: python3 scripts/submit_rainy_training.py
+        run: |
+          if [[ "$KAGGLE_API_TOKEN" =~ (^|[^[:alnum:]_])(KGAT_[0-9a-fA-F]{32})([^[:alnum:]_]|$) ]]; then
+            export KAGGLE_API_TOKEN="${BASH_REMATCH[2]}"
+            echo "::add-mask::$KAGGLE_API_TOKEN"
+          else
+            echo "::error::No valid Kaggle token found in the environment secret."
+            exit 1
+          fi
+          python3 scripts/submit_rainy_training.py
