@@ -1,0 +1,56 @@
+name: Train RainyDive and Lens on Kaggle
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, rainy/kaggle-hf-publish-gate]
+    paths:
+      - .github/workflows/rainy-kaggle.yml
+      - examples/kaggle_unsloth_qwen3_4b_rainydive_lens.ipynb
+permissions:
+  contents: read
+concurrency:
+  group: rainy-kaggle-training
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    environment: KAGGLE_API_TOKENS
+    timeout-minutes: 5
+    steps:
+      - run: python3 -m pip install 'kaggle>=2,<3'
+      - name: Check access to the training notebook
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKENS }}
+        run: |
+          if [[ "$KAGGLE_API_TOKEN" =~ (^|[^[:alnum:]_])(KGAT_[0-9a-fA-F]{32})([^[:alnum:]_]|$) ]]; then
+            export KAGGLE_API_TOKEN="${BASH_REMATCH[2]}"
+            echo "::add-mask::$KAGGLE_API_TOKEN"
+          else
+            echo "::error::No valid Kaggle token found in the environment secret."
+            exit 1
+          fi
+          kaggle kernels status borooboldkhuu/rainy-llm-qwen3-4b-rainydive-rainy-lens
+  train:
+    needs: verify
+    environment: KAGGLE_API_TOKENS
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          ref: main
+      - run: python3 -m pip install 'kaggle>=2,<3'
+      - name: Submit changed training notebook
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKENS }}
+        run: |
+          if [[ "$KAGGLE_API_TOKEN" =~ (^|[^[:alnum:]_])(KGAT_[0-9a-fA-F]{32})([^[:alnum:]_]|$) ]]; then
+            export KAGGLE_API_TOKEN="${BASH_REMATCH[2]}"
+            echo "::add-mask::$KAGGLE_API_TOKEN"
+          else
+            echo "::error::No valid Kaggle token found in the environment secret."
+            exit 1
+          fi
+          python3 scripts/submit_rainy_training.py
