@@ -28,16 +28,28 @@ LOW_RISK = frozenset({
 })
 
 
+def unique_fields(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate field: {key}")
+        result[key] = value
+    return result
+
+
 def execute_plan(
     text: str,
     handlers: dict[str, ActionHandler],
     confirm: Callable[[str, dict], bool] | None = None,
 ) -> PlanResult:
     """Stop at the first failure. completed counts verified steps only."""
-    if validate_dive_json(text):
+    try:
+        plan = json.loads(text, object_pairs_hook=unique_fields)
+        if validate_dive_json(text):
+            return PlanResult(0, "invalid_plan")
+    except (ValueError, TypeError, RecursionError):
         return PlanResult(0, "invalid_plan")
 
-    plan = json.loads(text)
     steps = plan.get("steps", [plan])
     if len(steps) > 20:
         return PlanResult(0, "invalid_plan")
