@@ -45,3 +45,15 @@ class PrepareRainySftTests(unittest.TestCase):
             self.assertEqual(result.returncode, 2, result.stderr)
             self.assertIn("held-out-collision", result.stderr)
             self.assertFalse(output.exists())
+
+            with EVAL.open(encoding="utf-8") as source:
+                first, second = json.loads(next(source)), json.loads(next(source))
+            for field in ("id", "messages"):
+                candidate = dict(second, id="extra-unique", messages=row["messages"])
+                candidate["messages"][1]["content"] = "Тусдаа сорилын өвөрмөц өгүүлбэр."
+                candidate[field] = first[field]
+                extra_eval.write_text(json.dumps(candidate) + "\n", encoding="utf-8")
+                result = subprocess.run(command + ["--extra-eval", str(extra_eval)],
+                                        capture_output=True, text=True)
+                self.assertIn("Duplicate held-out", result.stderr)
+                self.assertFalse(output.exists())
