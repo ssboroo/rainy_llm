@@ -13,11 +13,14 @@ def main() -> int:
     parser.add_argument("--add", required=True, action="append", type=Path)
     parser.add_argument("--eval", required=True, type=Path)
     parser.add_argument("--extra-eval", action="append", type=Path, default=[])
-    parser.add_argument("--out", required=True, type=Path)
+    output = parser.add_mutually_exclusive_group(required=True)
+    output.add_argument("--out", type=Path)
+    output.add_argument("--check-only", action="store_true",
+                        help="Validate candidate rows without exporting training data")
     args = parser.parse_args()
 
     inputs = [args.base, *args.add, args.eval, *args.extra_eval]
-    if args.out.exists() or args.out.resolve() in {path.resolve() for path in inputs}:
+    if args.out and (args.out.exists() or args.out.resolve() in {path.resolve() for path in inputs}):
         parser.error("--out must be a new file")
 
     baseline = read_jsonl(args.base)
@@ -51,9 +54,28 @@ def main() -> int:
     if report["errors"]:
         parser.error("\n".join(report["errors"]))
 
-    write_jsonl(args.out, rows)
+    # Legacy batches have no per-row provenance. Do not infer approval for
+    # explicitly tagged candidates from successful schema checks.
+    pending = 0
+    for row in rows:
+        if "provenance" not in row:
+            continue
+        meta = row["provenance"]
+        if not isinstance(meta, dict) or not all(
+            isinstance(meta.get(k), str) and meta[k].strip()
+            for k in ("source", "license", "review")
+        ):
+            parser.error("Invalid provenance metadata")
+        if (meta["review"] != "approved"
+                or meta["license"].strip().upper() in {"NONE", "NOASSERTION", "UNKNOWN"}):
+            pending += 1
+    if args.out:
+        if pending:
+            parser.error(f"{pending} rows require review or license information")
+        write_jsonl(args.out, rows)
     print(json.dumps({
         "baseline": len(baseline),
+        "pending_review": pending,
         "held_out": len(held_keys),
         "additions": len(additions),
         "rainydive": report["train_rainydive"],
