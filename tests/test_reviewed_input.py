@@ -1,6 +1,7 @@
 import ast
 import json
 import unittest
+import unicodedata
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -15,11 +16,17 @@ class ReviewedInput(unittest.TestCase):
         cells = json.loads(path.read_text(encoding="utf-8"))["cells"]
         source, = ("".join(c["source"]) for c in cells
                    if "def load_reviewed_dataset(" in "".join(c["source"]))
-        fn, = (n for n in ast.parse(source).body if isinstance(n, ast.FunctionDef)
-               and n.name == "load_reviewed_dataset")
-        scope = {}
-        exec(compile(ast.Module([fn], type_ignores=[]), str(path), "exec"), scope)
+        functions = [n for n in ast.parse(source).body if isinstance(n, ast.FunctionDef)]
+        scope = {"text_col": "transcription", "unicodedata": unicodedata}
+        exec(compile(ast.Module(functions, type_ignores=[]), str(path), "exec"), scope)
         cls.load = staticmethod(scope["load_reviewed_dataset"])
+        cls.clean = staticmethod(scope["add_clean_text"])
+
+    def test_transcript_mapping_from_clean_namespace(self):
+        for raw, expected in [("  е\u0308ж\t  Ө\u00a0Ү\n", "ёж Ө Ү"),
+                              (None, ""), (" \n\t ", ""), ("А-Б, 123!", "А-Б, 123!")]:
+            with self.subTest(raw=raw):
+                self.assertEqual(self.clean({"transcription": raw}), {"text": expected})
 
     def setUp(self):
         self.spec = dict(repo="example", config="demo", revision="a"*40,
