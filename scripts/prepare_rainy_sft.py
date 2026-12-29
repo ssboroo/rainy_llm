@@ -1,10 +1,24 @@
 #!/usr/bin/env python3
 """Prepare a validated SFT file from the baseline and explicit additions."""
 import argparse
+from collections import Counter
+import re
 import json
 from pathlib import Path
 
 from build_rainydive_lens_dataset import normalize, read_jsonl, validate, validate_dive_json, write_jsonl
+
+
+# Match whole fields before their embedded numbers or capital letters.
+FIELDS = re.compile(
+    r"\{\w+\}|%(?:\.\d+)?[sdf]|%%|(?:Ctrl\+|Shift\+|Cmd\+|Alt\+|Win\+)+[A-Za-z0-9]+"
+    r"|(?<![A-Za-z0-9])[A-Z]{2,}(?![A-Za-z0-9])|\bmm\b|\d+(?:\.\d+)?%?"
+)
+
+
+def same_fields(source, translation):
+    translation = re.sub(r"\bМБ\b", "MB", translation)
+    return Counter(FIELDS.findall(source)) == Counter(FIELDS.findall(translation))
 
 
 def main() -> int:
@@ -33,6 +47,11 @@ def main() -> int:
         report = validate(rows, primary)
         held_keys = {normalize(row["messages"][1]["content"]) for row in primary}
         held_ids = {row["id"] for row in primary}
+        for index, row in enumerate(additions):
+            if row["product"] == "rainylens":
+                _, prompt, answer = row["messages"]
+                if not same_fields(prompt["content"], answer["content"]):
+                    report["errors"].append(f"Lens field mismatch in addition {index}")
         train_keys = {normalize(row["messages"][1]["content"]) for row in rows}
         for path in args.extra_eval:
             extra = read_jsonl(path)
