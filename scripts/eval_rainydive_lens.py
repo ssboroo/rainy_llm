@@ -57,39 +57,29 @@ def clean_output(text: str) -> str:
     return text
 
 
+def _unique_keys(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError("duplicate field")
+        obj[key] = value
+    return obj
+
+
 def extract_json(text: str):
-    """Return the first balanced JSON object found in text, or None."""
-    text = clean_output(text)
+    """Require one complete command. Never salvage a partial plan."""
+    if not isinstance(text, str):
+        return None
     try:
-        return json.loads(text)
-    except Exception:  # noqa: BLE001
-        pass
-    start = text.find("{")
-    while start != -1:
-        depth, in_str, esc = 0, False, False
-        for i in range(start, len(text)):
-            c = text[i]
-            if in_str:
-                if esc:
-                    esc = False
-                elif c == "\\":
-                    esc = True
-                elif c == '"':
-                    in_str = False
-                continue
-            if c == '"':
-                in_str = True
-            elif c == "{":
-                depth += 1
-            elif c == "}":
-                depth -= 1
-                if depth == 0:
-                    try:
-                        return json.loads(text[start:i + 1])
-                    except Exception:  # noqa: BLE001
-                        break
-        start = text.find("{", start + 1)
-    return None
+        obj = json.loads(text, object_pairs_hook=_unique_keys)
+        if not isinstance(obj, dict):
+            return None
+        # Invalid field types can be unhashable in action and enum lookups.
+        if validate_dive_json(json.dumps(obj, ensure_ascii=False)):
+            return None
+        return obj
+    except (ValueError, TypeError, RecursionError):
+        return None
 
 
 def action_list(obj) -> list:
@@ -138,7 +128,7 @@ def score(eval_rows: list, predictions: dict) -> dict:
         if row["product"] == "rainydive":
             dive_total += 1
             obj = extract_json(pred_raw)
-            valid = obj is not None and not validate_dive_json(json.dumps(obj, ensure_ascii=False))
+            valid = obj is not None
             expected = row["expected"]
             act_ok = valid and action_list(obj) == action_list(expected)
             exact = valid and canon(obj) == canon(expected)
