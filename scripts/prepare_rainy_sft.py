@@ -16,7 +16,7 @@ FIELDS = re.compile(
     r"(?:[A-Za-z0-9]+|[+\-=/.,;\[\]])"
     r"|\b(?:F(?:[1-9]|1[0-9]|2[0-4])|Esc)\b"
     r"|#(?:N/A|DIV/0!|REF!|NAME\?|VALUE!|NULL!|NUM!|SPILL!|CALC!)"
-    r"|(?<![A-Za-z0-9])[A-Z]{2,}(?![A-Za-z0-9])|\bmm\b|\d+(?:\.\d+)?%?"
+    r"|(?<![A-Za-z0-9])[A-Z]{2,}(?![A-Za-z0-9])|\b(?:mm|ms|kHz|Hz|MHz|fps)\b|\d+(?:\.\d+)?%?"
 )
 
 
@@ -42,9 +42,18 @@ def main() -> int:
         parser.error("--out must be a new file")
 
     baseline = read_jsonl(args.base)
-    additions = [row for path in args.add for row in read_jsonl(path)]
-    if not additions:
-        parser.error("no training additions found")
+    additions = []
+    batches = []
+    seen_paths = {args.base.resolve()}
+    for path in args.add:
+        if path.resolve() in seen_paths:
+            parser.error(f"Repeated training input: {path}")
+        seen_paths.add(path.resolve())
+        batch = read_jsonl(path)
+        if not batch:
+            parser.error(f"Empty training batch: {path}")
+        batches.append({"path": str(path), "rows": len(batch)})
+        additions.extend(batch)
     rows = baseline + additions
     try:
         primary = read_jsonl(args.eval)
@@ -102,6 +111,7 @@ def main() -> int:
         write_jsonl(args.out, rows)
     print(json.dumps({
         "baseline": len(baseline),
+        "batches": batches,
         "pending_review": pending,
         "held_out": len(held_keys),
         "additions": len(additions),
