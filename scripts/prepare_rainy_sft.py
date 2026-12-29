@@ -4,7 +4,7 @@ import argparse
 import json
 from pathlib import Path
 
-from build_rainydive_lens_dataset import normalize, read_jsonl, validate, write_jsonl
+from build_rainydive_lens_dataset import normalize, read_jsonl, validate, validate_dive_json, write_jsonl
 
 
 def main() -> int:
@@ -49,6 +49,10 @@ def main() -> int:
                 held_ids.add(case_id)
                 if key in train_keys:
                     report["errors"].append(f"Held-out overlap in {path}: {row.get('id')}")
+                if row["product"] == "rainydive":
+                    expected = row.get("expected")
+                    if validate_dive_json(json.dumps(expected)) or len(expected.get("steps", [])) > 20:
+                        report["errors"].append(f"Invalid held-out command in {path}: {case_id}")
     except (KeyError, TypeError, ValueError, IndexError) as exc:
         parser.error(f"Invalid dataset row: {exc}")
     if report["errors"]:
