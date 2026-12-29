@@ -67,6 +67,14 @@ def execute_plan(
             return PlanResult(0, "invalid_handler")
         resolved.append((action, step["params"], handler))
 
+    # A host without an approval channel cannot finish this plan.
+    # Keep actual decisions just in time, after preceding steps verify.
+    if not callable(confirm) and any(
+        handler.requires_confirmation or action not in LOW_RISK
+        for action, _, handler in resolved
+    ):
+        return PlanResult(0, "confirmation_required")
+
     for index, (action, params, handler) in enumerate(resolved):
         try:
             if handler.requires_confirmation or action not in LOW_RISK:
