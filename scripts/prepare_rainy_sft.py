@@ -65,6 +65,11 @@ def main() -> int:
                 _, prompt, answer = row["messages"]
                 if not same_fields(prompt["content"], answer["content"]):
                     report["errors"].append(f"Lens field mismatch in addition {index}")
+        train_plans = {
+            json.dumps(json.loads(r["messages"][2]["content"]), sort_keys=True)
+            for r in rows if r["product"] == "rainydive"
+        }
+        shared_plans = []
         train_keys = {normalize(row["messages"][1]["content"]) for row in rows}
         for path in args.extra_eval:
             extra = read_jsonl(path)
@@ -83,6 +88,9 @@ def main() -> int:
                     report["errors"].append(f"Held-out overlap in {path}: {row.get('id')}")
                 if row["product"] == "rainydive":
                     expected = row.get("expected")
+                    if (isinstance(expected, dict) and "steps" in expected
+                            and json.dumps(expected, sort_keys=True) in train_plans):
+                        shared_plans.append(case_id)
                     if validate_dive_json(json.dumps(expected)) or len(expected.get("steps", [])) > 20:
                         report["errors"].append(f"Invalid held-out command in {path}: {case_id}")
     except (KeyError, TypeError, ValueError, IndexError) as exc:
@@ -113,6 +121,7 @@ def main() -> int:
         "baseline": len(baseline),
         "batches": batches,
         "pending_review": pending,
+        "extra_chain_ids_seen_in_training": sorted(shared_plans),
         "held_out": len(held_keys),
         "additions": len(additions),
         "rainydive": report["train_rainydive"],
