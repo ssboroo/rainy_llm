@@ -53,3 +53,27 @@ class ChainFailures(unittest.TestCase):
                 result = execute_plan(plan, {"mute": good, "unmute": bad})
                 self.assertEqual((result.completed, result.status), (0, "invalid_handler"))
                 self.assertEqual(calls, [])
+
+    def test_missing_confirmation_channel_prevents_partial_execution(self):
+        calls = []
+        handler = ActionHandler(lambda p: calls.append(p) or "applied", lambda p: True, False)
+        for action in ("close_window", "save", "lock_screen"):
+            plan = json.dumps({"steps": [{"action": name, "params": {}}
+                                         for name in ("mute", action)]})
+            for confirm in (None, False):
+                with self.subTest(action=action, confirm=confirm):
+                    result = execute_plan(plan, {"mute": handler, action: handler}, confirm)
+                    self.assertEqual((result.completed, result.status), (0, "confirmation_required"))
+                    self.assertEqual(calls, [])
+
+    def test_retry_does_not_consume_approval_for_next_action(self):
+        calls = []
+        outcomes = iter(["retryable_no_effect", "applied"])
+        handlers = {
+            "mute": ActionHandler(lambda p: next(outcomes), lambda p: True, False, True),
+            "save": ActionHandler(lambda p: calls.append("ran") or "applied", lambda p: True),
+        }
+        plan = json.dumps({"steps": [{"action": a, "params": {}} for a in ("mute", "save")]})
+        result = execute_plan(plan, handlers, lambda a, p: calls.append(a) or False)
+        self.assertEqual((result.completed, result.status), (1, "confirmation_required"))
+        self.assertEqual(calls, ["save"])
