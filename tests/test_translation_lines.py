@@ -5,6 +5,28 @@ from scripts.translation_lines import checked_translation, serve_lines
 
 
 class TranslationLines(unittest.TestCase):
+    def test_shortcut_preservation(self):
+        for chord in ("Ctrl + Shift + P", "Alt\u00a0+Tab", "Control + F5",
+                      "Win+Shift + S", "Ctrl++", "Cmd+-", "Ctrl+Alt+Pause"):
+            with self.subTest(chord=chord):
+                source = f"Show ({chord})"
+                target = f"Харуулах ({chord})"
+                self.assertEqual(checked_translation(source, target), target)
+                for altered in ("Харуулах", target + " " + chord,
+                                target.replace("+", "+A+", 1)):
+                    self.assertEqual(checked_translation(source, altered), "")
+
+        for source, altered in [
+            ("Start Alt + A", "Эхлэх Ctrl + A"),
+            ("Paste Ctrl+V", "Буулгах Ctrl+V+X"),
+            ("Paste Ctrl+V", "Буулгах Ctrl+V+"),
+            ("Paste Ctrl+V", "Буулгах Ctrl+V + X"),
+            ("Left Ctrl+L, right Ctrl+R", "Зүүн Ctrl+R, баруун Ctrl+L"),
+            ("Show Ctrl + P", "Харуулах Ctrl+P"),
+            ("Show Ctrl+K", "Харуулах Ctrl+K"),
+        ]:
+            self.assertEqual(checked_translation(source, altered), "")
+
     def test_keep_format(self):
         for source, answer in [
             ("Copy (Ctrl+C)", "Хуулах (Ctrl+C)"),

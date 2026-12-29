@@ -4,9 +4,14 @@ import unicodedata
 from collections import Counter
 
 
+# Capture the entire chord, including horizontal spacing and any extra keys.
+# Otherwise a changed chord can still match the original as a prefix.
+_SHORTCUT = (
+    r"(?<![A-Za-z0-9_])(?ai:Ctrl|Control|Alt|Shift|Cmd|Command|Win|Meta|Option)"
+    r"(?:[ \u00a0]*\+[ \u00a0]*(?a:[A-Za-z0-9]+|[+\-]))+\+*"
+)
 _TOKEN = re.compile(
-    r"(?<![A-Za-z0-9_])(?:(?:Ctrl|Alt|Shift|Cmd|Win|Meta)\+)+(?:[A-Za-z0-9]+|[+\-])"
-    r"|\{[A-Za-z0-9_.:-]+\}"
+    _SHORTCUT + r"|\{[A-Za-z0-9_.:-]+\}"
     r"|%(?:\d+\$)?[-+#]*\d*(?:\.\d+)?[diufgesxX]|%%|%"
     r"|[+−-]?\d+(?:[.,:/]\d+)*"
     r"|(?<!\.)\.[A-Za-z][A-Za-z0-9]{0,9}\b"
@@ -30,11 +35,14 @@ def checked_translation(source, answer):
     if Counter(before) != Counter(after):
         return ""
 
-    # Preserve number order and positional printf arguments.
+    # Keep shortcut order independent of number placement in the translation.
     def positional(seq):
         return [t for t in seq if t[0] in "+−-" or t[0].isdigit() or (t.startswith("%") and "$" not in t)]
 
-    if positional(before) != positional(after):
+    def shortcuts(seq):
+        return [t for t in seq if t[0].isalpha() and "+" in t]
+
+    if positional(before) != positional(after) or shortcuts(before) != shortcuts(after):
         return ""
     return answer.strip()
 
