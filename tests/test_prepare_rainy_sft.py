@@ -57,3 +57,13 @@ class PrepareRainySftTests(unittest.TestCase):
                                         capture_output=True, text=True)
                 self.assertIn("Duplicate held-out", result.stderr)
                 self.assertFalse(output.exists())
+
+            candidate["id"] = "invalid-volume"
+            candidate["product"] = "rainydive"
+            candidate["messages"] = row["messages"]
+            candidate["expected"] = {"action": "set_volume", "params": {"level": 101}}
+            extra_eval.write_text(json.dumps(candidate) + "\n", encoding="utf-8")
+            result = subprocess.run(command + ["--extra-eval", str(extra_eval)],
+                                    capture_output=True, text=True)
+            self.assertIn("Invalid held-out command", result.stderr)
+            self.assertFalse(output.exists())
