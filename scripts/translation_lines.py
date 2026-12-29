@@ -10,8 +10,11 @@ _SHORTCUT = (
     r"(?<![A-Za-z0-9_])(?ai:Ctrl|Control|Alt|Shift|Cmd|Command|Win|Meta|Option)"
     r"(?:[ \u00a0]*\+[ \u00a0]*(?a:[A-Za-z0-9]+|[+\-]))+\+*"
 )
+_SHEET_ERROR = re.compile(r"#(?:NULL!|REF!|DIV/0!|N/A\b|VALUE!|NAME\?|NUM!|CALC!|SPILL!)")
 _TOKEN = re.compile(
-    _SHORTCUT + r"|\{[A-Za-z0-9_.:-]+\}"
+    _SHORTCUT + "|" + _SHEET_ERROR.pattern
+    + r"|(?a:\b(?:F(?:[1-9]|1[0-9]|2[0-4])|Esc)\b)"
+    r"|\{[A-Za-z0-9_.:-]+\}"
     r"|%(?:\d+\$)?[-+#]*\d*(?:\.\d+)?[diufgesxX]|%%|%"
     r"|[+−-]?\d+(?:[.,:/]\d+)*"
     r"|(?<!\.)\.[A-Za-z][A-Za-z0-9]{0,9}\b"
@@ -29,6 +32,9 @@ def checked_translation(source, answer):
     """Return an empty reply on format errors. This does not assess meaning."""
     if not single_line(source) or not single_line(answer):
         return ""
+    # A cell containing only an error code needs no translated prose.
+    if _SHEET_ERROR.fullmatch(source):
+        return source if answer == source else ""
     if not re.search("[А-Яа-яӨөҮүЁё]", answer):
         return ""
     before, after = _TOKEN.findall(source), _TOKEN.findall(answer)
@@ -39,10 +45,10 @@ def checked_translation(source, answer):
     def positional(seq):
         return [t for t in seq if t[0] in "+−-" or t[0].isdigit() or (t.startswith("%") and "$" not in t)]
 
-    def shortcuts(seq):
-        return [t for t in seq if t[0].isalpha() and "+" in t]
+    def labels(seq):
+        return [t for t in seq if t[0].isalpha() or t.startswith("#")]
 
-    if positional(before) != positional(after) or shortcuts(before) != shortcuts(after):
+    if positional(before) != positional(after) or labels(before) != labels(after):
         return ""
     return answer.strip()
 

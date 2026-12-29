@@ -5,6 +5,33 @@ from scripts.translation_lines import checked_translation, serve_lines
 
 
 class TranslationLines(unittest.TestCase):
+    def test_literal_spreadsheet_errors(self):
+        for code in ("#NULL!", "#REF!", "#DIV/0!", "#N/A", "#VALUE!", "#NAME?",
+                     "#NUM!", "#CALC!", "#SPILL!"):
+            with self.subTest(code=code):
+                self.assertEqual(checked_translation(code, code), code)
+                self.assertEqual(checked_translation("Error " + code, "Алдаа " + code),
+                                 "Алдаа " + code)
+                for bad in ("Алдаа", "Алдаа " + code * 2, "Алдаа " + code.lower()):
+                    self.assertEqual(checked_translation("Error " + code, bad), "")
+        for source, answer in [
+            ("Error #REF!", "Алдаа #VALUE!"),
+            ("#NULL!", "#NULL! алдаа"),
+            ("#NULL!", "#NULL!\n"),
+            ("#UNKNOWN!", "#UNKNOWN!"),
+            ("Hello", "Hello"),
+            ("#REF! then #NULL!", "#NULL! дараа #REF!"),
+        ]:
+            self.assertEqual(checked_translation(source, answer), "")
+
+    def test_standalone_keys(self):
+        for key in ("F1", "F12", "F24", "Esc"):
+            target = key + " дарна уу"
+            self.assertEqual(checked_translation("Press " + key, target), target)
+            self.assertEqual(checked_translation("Press " + key, target[1:]), "")
+        self.assertEqual(checked_translation("Escape route", "Гарах зам"), "Гарах зам")
+        self.assertEqual(checked_translation("Escalate", "Шилжүүлэх"), "Шилжүүлэх")
+
     def test_shortcut_preservation(self):
         for chord in ("Ctrl + Shift + P", "Alt\u00a0+Tab", "Control + F5",
                       "Win+Shift + S", "Ctrl++", "Cmd+-", "Ctrl+Alt+Pause"):
