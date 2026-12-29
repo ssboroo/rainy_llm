@@ -21,3 +21,15 @@ class LensFields(unittest.TestCase):
         ]:
             with self.subTest(source=source, target=target):
                 self.assertFalse(same_fields(source, target))
+
+    def test_shortcuts_and_sheet_errors(self):
+        for source, target in [
+            ("Ctrl + P", "Ctrl + S"), ("Ctrl++", "Ctrl+-"),
+            ("Option+Left", "Option+Right"), ("Ctrl+,", "Ctrl+."),
+            ("F2", "2"), ("Esc", ""), ("#REF!", "REF"),
+            ("#DIV/0!", "DIV 0"), ("#N/A", "#N/A #N/A"),
+        ]:
+            with self.subTest(source=source):
+                self.assertFalse(same_fields(source, target))
+        self.assertTrue(same_fields("Ctrl + P", "Ctrl + P дарна уу"))
+        self.assertTrue(same_fields("F2", "F2-ыг дарна уу"))
