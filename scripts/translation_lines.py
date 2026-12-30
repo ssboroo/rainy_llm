@@ -15,8 +15,9 @@ _SHORTCUT = (
 _VALUE = (
     r"(?:\{[A-Za-z0-9_.:-]+\}|%(?:\d+\$)?[-+#]*\d*(?:\.\d+)?[diufgesxX]"
     r"|[+−-]?\d+(?:[.,:/]\d+)*)"
-    r"(?:[ \u00a0]*(?a:(?:(?:[kmgt]i?)?B|px|pt|dpi|ppi|fps|mm|cm|km|ms|[kmg]?Hz|°[CF]?)"
-    r"(?![a-z0-9_])))?"
+    r"(?:[ \u00a0]*(?:(?:кг|км|(?a:kg|km))(?!\w)"
+    r"|(?a:(?:(?:[kmgt]i?)?B|px|pt|dpi|ppi|fps|mm|cm|ms|[kmg]?Hz|°[CF]?)"
+    r"(?![a-z0-9_]))))?"
 )
 _SHEET_ERROR = re.compile(r"#(?:NULL!|REF!|DIV/0!|N/A\b|VALUE!|NAME\?|NUM!|CALC!|SPILL!)")
 _TOKEN = re.compile(

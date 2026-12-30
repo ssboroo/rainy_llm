@@ -5,6 +5,17 @@ from scripts.translation_lines import checked_translation, serve_lines
 
 
 class TranslationLines(unittest.TestCase):
+    def test_metric_unit_identity(self):
+        for unit, other in [("kg", "km"), ("км", "кг"), ("кг", "км"), ("km", "kg")]:
+            with self.subTest(unit=unit):
+                source = "Limit: 8 " + unit
+                target = "Хязгаар: 8 " + unit
+                self.assertEqual(checked_translation(source, target), target)
+                for bad in ("Хязгаар: 8 " + other, "Хязгаар: 8", target + "s"):
+                    self.assertEqual(checked_translation(source, bad), "")
+        self.assertEqual(checked_translation("Weight 3kg", "Жин 3km"), "")
+        self.assertEqual(checked_translation("Limit: 4", "Хязгаар: 4 кг"), "")
+
     def test_symbol_keys_are_part_of_the_shortcut(self):
         for chord in ("Ctrl+,", "Ctrl+.", "Ctrl+/", "Ctrl+\\", "Ctrl+`",
                       "Ctrl+[", "Ctrl+]", "Ctrl+=", "Opt+Shift+/", "Fn+F3"):
