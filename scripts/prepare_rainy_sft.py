@@ -11,7 +11,7 @@ from build_rainydive_lens_dataset import normalize, read_jsonl, validate, valida
 
 # Match whole fields before their embedded numbers or capital letters.
 FIELDS = re.compile(
-    r"(?:\{\w+\}|%(?:\d+\$|\(\w+\))?(?:\.\d+)?[sdf])(?:\.[a-zA-Z][a-zA-Z0-9]{0,9}\b)*"
+    r"(?:\{\w+\}|%(?:\d+\$|\(\w+\))?\d*(?:\.\d+)?[sdf])(?:\.[a-zA-Z][a-zA-Z0-9]{0,9}\b)*"
     r"|%%|\.[a-zA-Z][a-zA-Z0-9]{0,9}\b"
     r"|(?<![A-Za-z0-9])(?:(?:Ctrl|Shift|Cmd|Command|Alt|Win|Option|Opt|Fn)[ \t]*\+[ \t]*)+"
     r"(?:[A-Za-z0-9]+|[+\-=/.,;\[\]])"
@@ -42,9 +42,19 @@ def training_plan(text):
     return json.dumps(plan, sort_keys=True)
 
 
+# Unnumbered printf arguments consume values in appearance order.
+# Skip escaped percent signs and allow explicit named/numbered reordering.
+PRINTF = re.compile(r"%%|%\d*(?:\.\d+)?[sdf]")
+
+
+def positional_fields(text):
+    return [field for field in PRINTF.findall(text) if field != "%%"]
+
+
 def same_fields(source, translation):
     translation = re.sub(r"\bМБ\b", "MB", translation)
     return (Counter(FIELDS.findall(source)) == Counter(FIELDS.findall(translation))
+            and positional_fields(source) == positional_fields(translation)
             and Counter(MEASURES.findall(source)) == Counter(MEASURES.findall(translation)))
 
 
