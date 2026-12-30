@@ -99,3 +99,24 @@ class PlanReplay(unittest.TestCase):
                     self.assertEqual(prompts, [s for s in prefix if s[0] not in LOW_RISK])
                     self.assertEqual(result, PlanResult(len(steps), "completed") if recovered
                                      else PlanResult(index, "action_failed"))
+
+    def test_training_chains_with_fake_handlers(self):
+        root = Path(__file__).resolve().parents[1] / "datasets"
+        files = [root / "rainydive_lens_sft.jsonl"]
+        files.extend(sorted(root.glob("rainydive_chain_sft*.jsonl")))
+        files.extend(sorted(root.glob("rainydive_lens_expansion_*.jsonl")))
+        for path in files:
+            seen = set()
+            with path.open(encoding="utf-8") as stream:
+                for number, line in enumerate(stream, 1):
+                    row = json.loads(line)
+                    if row["product"] != "rainydive":
+                        continue
+                    plan = json.loads(row["messages"][2]["content"])
+                    key = json.dumps(plan, sort_keys=True)
+                    if "steps" in plan and key not in seen:
+                        seen.add(key)
+                        with self.subTest(batch=path.name, line=number):
+                            self.replay(plan)
+            if path.name.startswith("rainydive_chain_sft"):
+                self.assertTrue(seen, path.name)
