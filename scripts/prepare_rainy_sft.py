@@ -11,7 +11,8 @@ from build_rainydive_lens_dataset import normalize, read_jsonl, validate, valida
 
 # Match whole fields before their embedded numbers or capital letters.
 FIELDS = re.compile(
-    r"\{\w+\}|%(?:\.\d+)?[sdf]|%%"
+    r"(?:\{\w+\}|%(?:\d+\$|\(\w+\))?(?:\.\d+)?[sdf])(?:\.[a-zA-Z][a-zA-Z0-9]{0,9}\b)*"
+    r"|%%|\.[a-zA-Z][a-zA-Z0-9]{0,9}\b"
     r"|(?<![A-Za-z0-9])(?:(?:Ctrl|Shift|Cmd|Command|Alt|Win|Option|Opt|Fn)[ \t]*\+[ \t]*)+"
     r"(?:[A-Za-z0-9]+|[+\-=/.,;\[\]])"
     r"|\b(?:F(?:[1-9]|1[0-9]|2[0-4])|Esc)\b"
