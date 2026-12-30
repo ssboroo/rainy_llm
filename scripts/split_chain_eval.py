@@ -26,11 +26,26 @@ def split_cases(training, cases):
     return novel, familiar
 
 
+def split_by_actions(training, novel):
+    """Separate parameter changes from previously unseen action sequences."""
+    def actions(plan):
+        return tuple(step["action"] for step in plan.get("steps", []))
+
+    known = {actions(json.loads(row["messages"][2]["content"]))
+             for row in training if row["product"] == "rainydive"}
+    unseen, changed = [], []
+    for case in novel:
+        (changed if actions(case["expected"]) in known else unseen).append(case)
+    return unseen, changed
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--train", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True, help="New output directory")
     parser.add_argument("cases", nargs="+", type=Path)
+    parser.add_argument("--by-actions", action="store_true",
+                        help="Split novel plans into unseen sequences and changed parameters")
     args = parser.parse_args()
     training = read_jsonl(args.train)
     cases = [r for path in args.cases for r in read_jsonl(path)]
@@ -38,7 +53,11 @@ def main():
         parser.error("RainyDive training data and evaluation cases required")
     novel, familiar = split_cases(training, cases)
     args.out.mkdir(exist_ok=False)
-    for name, rows in (("novel", novel), ("familiar", familiar)):
+    groups = {"novel": novel, "familiar": familiar}
+    if args.by_actions:
+        groups["unseen_actions"], groups["changed_params"] = split_by_actions(
+            training, groups.pop("novel"))
+    for name, rows in groups.items():
         with (args.out / (name + ".jsonl")).open("x", encoding="utf-8") as stream:
             for row in rows:
                 print(json.dumps(row, ensure_ascii=False), file=stream)
