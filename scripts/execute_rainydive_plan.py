@@ -56,6 +56,15 @@ def execute_plan(
     resolved = []
     for step in steps:
         action = step["action"]
+        # Native adapters may truncate at NUL or reject unpaired surrogates.
+        for value in step["params"].values():
+            if isinstance(value, str):
+                if "\x00" in value:
+                    return PlanResult(0, "invalid_plan")
+                try:
+                    value.encode("utf-8")
+                except UnicodeEncodeError:
+                    return PlanResult(0, "invalid_plan")
         handler = handlers.get(action)
         if action == "unknown" or handler is None:
             return PlanResult(0, "unsupported_action")
