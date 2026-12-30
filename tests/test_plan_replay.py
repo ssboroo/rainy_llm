@@ -1,0 +1,62 @@
+"""Exercise ordered plans with fake handlers, including every failure position."""
+import json
+from pathlib import Path
+import unittest
+
+from scripts.execute_rainydive_plan import ActionHandler, PlanResult, execute_plan, LOW_RISK
+
+
+class PlanReplay(unittest.TestCase):
+    def replay(self, plan):
+        steps = [(s["action"], s["params"]) for s in plan["steps"]]
+        scenarios = [("completed", len(steps))]
+        for i, (action, _) in enumerate(steps):
+            scenarios.extend([("verification_failed", i), ("action_failed", i)])
+            if action not in LOW_RISK:
+                scenarios.append(("confirmation_required", i))
+        for status, position in scenarios:
+            with self.subTest(status=status, position=position):
+                executed, verified, approved = [], [], []
+
+                def confirm(action, params):
+                    approved.append((action, params))
+                    return not (status == "confirmation_required" and len(executed) == position)
+
+                def run(action, params):
+                    executed.append((action, params))
+                    if status == "action_failed" and len(executed) == position + 1:
+                        return "failed"
+                    return "applied"
+
+                def verify(action, params):
+                    verified.append((action, params))
+                    return not (status == "verification_failed" and len(verified) == position + 1)
+
+                handlers = {a: ActionHandler(lambda p, a=a: run(a, p),
+                                             lambda p, a=a: verify(a, p),
+                                             requires_confirmation=False, retry_safe=True)
+                            for a, _ in steps}
+                result = execute_plan(json.dumps(plan), handlers, confirm)
+                self.assertEqual(result, PlanResult(position, status))
+                self.assertEqual(executed, steps[:position + (status in ("action_failed", "verification_failed"))])
+                self.assertEqual(verified, steps[:position + (status == "verification_failed")])
+                self.assertEqual(approved, [s for s in steps[:position + 1] if s[0] not in LOW_RISK])
+
+    def test_repeated_action_with_distinct_parameters(self):
+        self.replay({"steps": [
+            {"action": "set_volume", "params": {"level": 17}},
+            {"action": "save", "params": {}},
+            {"action": "set_volume", "params": {"level": 51}},
+            {"action": "close_window", "params": {}},
+        ]})
+
+    def test_available_chain_batches(self):
+        root = Path(__file__).resolve().parents[1] / "evaluation"
+        files = sorted(root.glob("rainydive_chain_eval*.jsonl"))
+        if not files:
+            self.skipTest("Chain evaluation batches not in this checkout")
+        for path in files:
+            for line in path.read_text(encoding="utf-8").splitlines():
+                row = json.loads(line)
+                with self.subTest(case=row["id"]):
+                    self.replay(row["expected"])
