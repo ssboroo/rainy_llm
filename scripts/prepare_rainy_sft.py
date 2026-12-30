@@ -20,9 +20,31 @@ FIELDS = re.compile(
 )
 
 
+MEASURES = re.compile(
+    r"(\{\w+\}|\d+(?:\.\d+)?)\s*(MB|GB|KB|DPI|mm|ms|kHz|Hz|MHz|fps)\b"
+)
+
+
+def unique_fields(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate command field: {key}")
+        result[key] = value
+    return result
+
+
+def training_plan(text):
+    plan = json.loads(text, object_pairs_hook=unique_fields)
+    if validate_dive_json(text) or len(plan.get("steps", [])) > 20:
+        raise ValueError("Invalid or oversized training command")
+    return json.dumps(plan, sort_keys=True)
+
+
 def same_fields(source, translation):
     translation = re.sub(r"\bМБ\b", "MB", translation)
-    return Counter(FIELDS.findall(source)) == Counter(FIELDS.findall(translation))
+    return (Counter(FIELDS.findall(source)) == Counter(FIELDS.findall(translation))
+            and Counter(MEASURES.findall(source)) == Counter(MEASURES.findall(translation)))
 
 
 def main() -> int:
@@ -66,7 +88,7 @@ def main() -> int:
                 if not same_fields(prompt["content"], answer["content"]):
                     report["errors"].append(f"Lens field mismatch in addition {index}")
         train_plans = {
-            json.dumps(json.loads(r["messages"][2]["content"]), sort_keys=True)
+            training_plan(r["messages"][2]["content"])
             for r in rows if r["product"] == "rainydive"
         }
         shared_plans = []
