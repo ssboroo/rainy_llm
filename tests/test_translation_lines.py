@@ -5,6 +5,36 @@ from scripts.translation_lines import checked_translation, serve_lines
 
 
 class TranslationLines(unittest.TestCase):
+    def test_symbol_keys_are_part_of_the_shortcut(self):
+        for chord in ("Ctrl+,", "Ctrl+.", "Ctrl+/", "Ctrl+\\", "Ctrl+`",
+                      "Ctrl+[", "Ctrl+]", "Ctrl+=", "Opt+Shift+/", "Fn+F3"):
+            with self.subTest(chord=chord):
+                source = f"Show ({chord})"
+                target = f"Харуулах ({chord})"
+                self.assertEqual(checked_translation(source, target), target)
+                for bad in ("Харуулах", target.replace(chord, chord[:-1] + ";"),
+                            target.replace(chord, chord + "+A")):
+                    self.assertEqual(checked_translation(source, bad), "")
+
+    def test_units_stay_with_values(self):
+        for quantity in ("4.2 MB", "25.4 mm", "%.2f mm", "300 dpi", "29.97 fps",
+                         "45°", "1920px", "12 pt", "{size} GiB", "4\u00a0GB"):
+            with self.subTest(quantity=quantity):
+                target = f"Хэмжээ: {quantity}"
+                self.assertEqual(checked_translation(f"Size: {quantity}", target), target)
+                self.assertEqual(checked_translation(f"Size: {quantity}", target[:-1]), "")
+        for source, bad in [
+            ("Free 10 MB", "Сул 10 GB"),
+            ("Free 10 MB", "Сул 10 Mb"),
+            ("Length %.2f mm", "Урт %.2f cm"),
+            ("Size 2 GB, free 1 MB", "Хэмжээ 2 MB, сул 1 GB"),
+            ("Size {x} px, margin {y} mm", "Хэмжээ {x} mm, зах {y} px"),
+            ("Rotate 45°", "Эргүүлэх 45"),
+            ("Size 3", "Хэмжээ 3 MB"),
+        ]:
+            self.assertEqual(checked_translation(source, bad), "")
+        self.assertEqual(checked_translation("3 buttons", "3 товч"), "3 товч")
+
     def test_literal_spreadsheet_errors(self):
         for code in ("#NULL!", "#REF!", "#DIV/0!", "#N/A", "#VALUE!", "#NAME?",
                      "#NUM!", "#CALC!", "#SPILL!"):

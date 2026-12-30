@@ -7,16 +7,22 @@ from collections import Counter
 # Capture the entire chord, including horizontal spacing and any extra keys.
 # Otherwise a changed chord can still match the original as a prefix.
 _SHORTCUT = (
-    r"(?<![A-Za-z0-9_])(?ai:Ctrl|Control|Alt|Shift|Cmd|Command|Win|Meta|Option)"
-    r"(?:[ \u00a0]*\+[ \u00a0]*(?a:[A-Za-z0-9]+|[+\-]))+\+*"
+    r"(?<![A-Za-z0-9_])(?ai:Ctrl|Control|Alt|Shift|Cmd|Command|Win|Meta|Option|Opt|Fn)"
+    r"(?:[ \u00a0]*\+[ \u00a0]*(?a:[A-Za-z0-9]+|[+\-=,./\\`\[\];']))+\+*"
+)
+# Match a unit with its value so that swapping two units cannot preserve
+# the token counts. Keep the original spelling, case and spacing.
+_VALUE = (
+    r"(?:\{[A-Za-z0-9_.:-]+\}|%(?:\d+\$)?[-+#]*\d*(?:\.\d+)?[diufgesxX]"
+    r"|[+−-]?\d+(?:[.,:/]\d+)*)"
+    r"(?:[ \u00a0]*(?a:(?:(?:[kmgt]i?)?B|px|pt|dpi|ppi|fps|mm|cm|km|ms|[kmg]?Hz|°[CF]?)"
+    r"(?![a-z0-9_])))?"
 )
 _SHEET_ERROR = re.compile(r"#(?:NULL!|REF!|DIV/0!|N/A\b|VALUE!|NAME\?|NUM!|CALC!|SPILL!)")
 _TOKEN = re.compile(
-    _SHORTCUT + "|" + _SHEET_ERROR.pattern
+    _SHORTCUT + "|" + _SHEET_ERROR.pattern + "|" + _VALUE
     + r"|(?a:\b(?:F(?:[1-9]|1[0-9]|2[0-4])|Esc)\b)"
-    r"|\{[A-Za-z0-9_.:-]+\}"
-    r"|%(?:\d+\$)?[-+#]*\d*(?:\.\d+)?[diufgesxX]|%%|%"
-    r"|[+−-]?\d+(?:[.,:/]\d+)*"
+    r"|%%|%"
     r"|(?<!\.)\.[A-Za-z][A-Za-z0-9]{0,9}\b"
     r"|[{}]", re.IGNORECASE
 )
