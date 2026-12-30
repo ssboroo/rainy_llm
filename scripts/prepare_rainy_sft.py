@@ -6,7 +6,7 @@ import re
 import json
 from pathlib import Path
 
-from build_rainydive_lens_dataset import normalize, read_jsonl, validate, validate_dive_json, write_jsonl
+from build_rainydive_lens_dataset import normalize, validate, validate_dive_json, write_jsonl
 
 
 # Match whole fields before their embedded numbers or capital letters.
@@ -17,12 +17,12 @@ FIELDS = re.compile(
     r"(?:[A-Za-z0-9]+|[+\-=/.,;\[\]])"
     r"|\b(?:F(?:[1-9]|1[0-9]|2[0-4])|Esc)\b"
     r"|#(?:N/A|DIV/0!|REF!|NAME\?|VALUE!|NULL!|NUM!|SPILL!|CALC!)"
-    r"|(?<![A-Za-z0-9])[A-Z]{2,}(?![A-Za-z0-9])|\b(?:mm|ms|kHz|Hz|MHz|fps|dBFS|dB|LUFS)\b|(?:(?<![A-Za-z0-9])[+−-])?\d+(?:\.\d+)?%?"
+    r"|(?<![A-Za-z0-9])[A-Z]{2,}(?![A-Za-z0-9])|\b(?:mm|ms|kHz|Hz|MHz|fps|dBFS|dB|LUFS|kg|mg|km|cm|g|m)\b|(?:(?<![A-Za-z0-9])[+−-])?\d+(?:\.\d+)?%?"
 )
 
 
 MEASURES = re.compile(
-    r"(\{\w+\}|(?:(?<![A-Za-z0-9])[+−-])?\d+(?:\.\d+)?)\s*(MB|GB|KB|DPI|mm|ms|kHz|Hz|MHz|fps|dBFS|dB|LUFS)\b"
+    r"(\{\w+\}|(?:(?<![A-Za-z0-9])[+−-])?\d+(?:\.\d+)?)\s*(MB|GB|KB|DPI|mm|ms|kHz|Hz|MHz|fps|dBFS|dB|LUFS|kg|mg|km|cm|g|m)\b"
 )
 
 
@@ -30,7 +30,7 @@ def unique_fields(pairs):
     result = {}
     for key, value in pairs:
         if key in result:
-            raise ValueError(f"Duplicate command field: {key}")
+            raise ValueError(f"Duplicate JSON field: {key}")
         result[key] = value
     return result
 
@@ -73,6 +73,22 @@ def main() -> int:
     inputs = [args.base, *args.add, args.eval, *args.extra_eval]
     if args.out and (args.out.exists() or args.out.resolve() in {path.resolve() for path in inputs}):
         parser.error("--out must be a new file")
+
+    def read_jsonl(path):
+        # Reject ambiguous review flags before JSON decoding can discard them.
+        records = []
+        with path.open(encoding="utf-8") as stream:
+            for number, line in enumerate(stream, 1):
+                if not line.strip():
+                    continue
+                try:
+                    row = json.loads(line, object_pairs_hook=unique_fields)
+                    if not isinstance(row, dict):
+                        raise ValueError("Expected a JSON object")
+                except ValueError as exc:
+                    parser.error(f"{path}:{number}: {exc}")
+                records.append(row)
+        return records
 
     baseline = read_jsonl(args.base)
     additions = []
@@ -144,7 +160,7 @@ def main() -> int:
         ):
             parser.error("Invalid provenance metadata")
         if (meta["review"] != "approved"
-                or meta["license"].strip().upper() in {"NONE", "NOASSERTION", "UNKNOWN"}):
+                or meta["license"].strip().upper() in {"NONE", "NOASSERTION", "UNKNOWN", "PENDING", "TBD", "N/A"}):
             pending += 1
     if args.out:
         if pending:
