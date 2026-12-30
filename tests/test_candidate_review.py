@@ -21,7 +21,7 @@ class CandidateReview(unittest.TestCase):
             cmd = [sys.executable, ROOT / "scripts/prepare_rainy_sft.py",
                    "--base", base, "--eval", ROOT / "evaluation/rainydive_lens_eval.jsonl",
                    "--add", addition]
-            for review, license_id in [("pending", "MIT"), ("approved", "NOASSERTION")]:
+            for review, license_id in [("pending", "MIT"), ("approved", "NOASSERTION"), ("approved", "TBD")]:
                 row["provenance"] = dict(source="fixture", review=review, license=license_id)
                 addition.write_text(json.dumps(row) + "\n", encoding="utf-8")
                 check = subprocess.run(cmd + ["--check-only"], capture_output=True, text=True)
@@ -30,3 +30,11 @@ class CandidateReview(unittest.TestCase):
                 export = subprocess.run(cmd + ["--out", out], capture_output=True, text=True)
                 self.assertIn("require review", export.stderr)
                 self.assertFalse(out.exists())
+
+            row["provenance"] = dict(source="fixture", review="approved", license="MIT")
+            ambiguous = json.dumps(row).replace('"review": "approved"',
+                                                '"review": "pending", "review": "approved"')
+            addition.write_text(ambiguous + "\n", encoding="utf-8")
+            export = subprocess.run(cmd + ["--out", out], capture_output=True, text=True)
+            self.assertIn("Duplicate JSON field", export.stderr)
+            self.assertFalse(out.exists())
