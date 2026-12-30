@@ -5,11 +5,15 @@ Metrics
 -------
 RAINY_DIVE_JSON_VALID      share of RainyDive outputs that are valid schema JSON
 RAINY_DIVE_ACTION_ACC      share whose action (or step actions) match the expected action
-RAINY_DIVE_EXACT_ACC       share whose full JSON (actions + params) matches exactly
+RAINY_DIVE_EXACT_ACC       share matching after trimming and lowercasing string params
 RAINY_LENS_PLACEHOLDER_ACC share of Rainy Lens outputs preserving every required token
 RAINY_LENS_TRANSLATION     mean chrF (character 3-gram F1) against the reference
 RAINY_LENS_EXACT           share of Rainy Lens outputs equal to the reference (normalized)
 overall                    mean of JSON_VALID, ACTION_ACC, PLACEHOLDER_ACC, TRANSLATION
+
+Separate diagnostics compare parsed commands without normalizing their values
+and check raw translations against the line protocol. Neither measures intent
+or changes the historical metrics.
 
 Usage
 -----
@@ -43,6 +47,7 @@ from build_rainydive_lens_dataset import (  # noqa: E402
     validate,
     validate_dive_json,
 )
+from translation_lines import checked_translation  # noqa: E402
 
 THINK_RE = re.compile(r"<think>.*?</think>", re.S)
 
@@ -132,26 +137,30 @@ def score(eval_rows: list, predictions: dict) -> dict:
             expected = row["expected"]
             act_ok = valid and action_list(obj) == action_list(expected)
             exact = valid and canon(obj) == canon(expected)
+            strict = valid and obj == expected
             dive_valid += bool(valid)
             dive_action += bool(act_ok)
             dive_exact += bool(exact)
             item.update({"expected": expected, "json_valid": bool(valid), "action_ok": bool(act_ok),
-                         "exact": bool(exact)})
+                         "exact": bool(exact), "strict_command_ok": strict,
+                         "parameter_mismatch": act_ok and not strict})
         else:
             lens_total += 1
-            out = clean_output(pred_raw)
+            out = clean_output(pred_raw) if isinstance(pred_raw, str) else ""
             req = row.get("required_tokens", [])
             missing = [t for t in req if t not in out]
             if req:
                 lens_with_tokens += 1
             ok = not missing
+            # Check before stripping whitespace, reasoning blocks or fences.
+            format_ok = ok and bool(checked_translation(item["input"], pred_raw))
             lens_tokens_ok += ok
             cf = chr_f(out, row["reference"])
             lens_chrf += cf
             ex = normalize(out) == normalize(row["reference"])
             lens_exact += ex
             item.update({"reference": row["reference"], "required_tokens": req, "missing_tokens": missing,
-                         "tokens_ok": ok, "chrf": round(cf, 4), "exact": ex})
+                         "tokens_ok": ok, "format_ok": format_ok, "chrf": round(cf, 4), "exact": ex})
         details.append(item)
 
     def ratio(a, b):
@@ -170,15 +179,23 @@ def score(eval_rows: list, predictions: dict) -> dict:
     return {"metrics": m, "counts": {"dive": dive_total, "lens": lens_total,
                                      "lens_with_required_tokens": lens_with_tokens,
                                      "missing_predictions": sum(1 for r in eval_rows if r["id"] not in predictions)},
+            "diagnostics": {
+                "strict_command_failures": sum(d.get("strict_command_ok") is False for d in details),
+                "parameter_mismatches": sum(d.get("parameter_mismatch", False) for d in details),
+                "format_failures": sum(d.get("format_ok") is False for d in details),
+            },
             "details": details}
 
 
-def load_predictions(path: Path) -> dict:
+def load_predictions(path: Path, *, translation_ids=()) -> dict:
     preds = {}
     for row in read_jsonl(path):
         pid = row.get("id")
         text = row.get("prediction", row.get("output", row.get("response", "")))
         if pid is not None:
+            # A JSON object containing Mongolian text is not a translation line.
+            if pid in translation_ids and not isinstance(text, str):
+                text = ""
             preds[pid] = text if isinstance(text, str) else json.dumps(text, ensure_ascii=False)
     return preds
 
@@ -209,13 +226,16 @@ def main() -> int:
     if args.gold:
         preds = gold_predictions(eval_rows)
     elif args.predictions:
-        preds = load_predictions(args.predictions)
+        translation_ids = {r["id"] for r in eval_rows if r["product"] == "rainylens"}
+        preds = load_predictions(args.predictions, translation_ids=translation_ids)
     else:
         ap.error("pass --predictions FILE or --gold")
 
     result = score(eval_rows, preds)
     for k, v in result["metrics"].items():
         print(f"{k}: {v:.4f}" if k != "overall" else f"RAINY_DIVE_LENS_OVERALL: {v:.4f}")
+    for name, count in result["diagnostics"].items():
+        print(f"Diagnostic {name}: {count}")
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")

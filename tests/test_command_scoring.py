@@ -1,11 +1,69 @@
 import json
+import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.eval_rainydive_lens import score
+from scripts.eval_rainydive_lens import load_predictions, score
 
 
 class CommandScoring(unittest.TestCase):
+    def test_structured_commands_but_only_text_translations(self):
+        command = {"action": "undo", "params": {}}
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "predictions.jsonl"
+            path.write_text("\n".join(json.dumps({"id": key, "prediction": value})
+                                      for key, value in [("a", command), ("b", {"text": "Хадгалах"})]),
+                            encoding="utf-8")
+            preds = load_predictions(path, translation_ids={"b"})
+        self.assertEqual(json.loads(preds["a"]), command)
+        self.assertEqual(preds["b"], "")
+
+    def test_same_action_with_wrong_parameters(self):
+        for action, key, expected, actual in [
+            ("scroll", "direction", "down", "up"),
+            ("type_text", "text", "AbC ", "abc"),
+            ("open_url", "url", "https://example.org/A", "https://example.org/a"),
+        ]:
+            with self.subTest(action=action):
+                row = {"id": "a", "product": "rainydive", "messages": [{}, {"content": "test"}],
+                       "expected": {"action": action, "params": {key: expected}}}
+                prediction = json.dumps({"params": {key: actual}, "action": action})
+                report = score([row], {"a": prediction})
+                self.assertEqual(report["metrics"]["RAINY_DIVE_ACTION_ACC"], 1)
+                self.assertEqual(report["diagnostics"]["parameter_mismatches"], 1)
+                self.assertFalse(report["details"][0]["strict_command_ok"])
+
+    def test_plan_mismatch_categories(self):
+        first = {"action": "copy", "params": {}}
+        last = {"action": "scroll", "params": {"direction": "down"}}
+        row = {"id": "a", "product": "rainydive", "messages": [{}, {"content": "test"}],
+               "expected": {"steps": [first, last]}}
+        for steps, strict, params in [
+            ([first, last], True, False),
+            ([first, {"action": "scroll", "params": {"direction": "up"}}], False, True),
+            ([last, first], False, False),
+            ([first, {}], False, False),
+        ]:
+            with self.subTest(steps=steps):
+                report = score([row], {"a": json.dumps({"steps": steps})})
+                self.assertEqual(report["details"][0]["strict_command_ok"], strict)
+                self.assertEqual(report["details"][0]["parameter_mismatch"], params)
+
+    def test_line_format_is_separate_from_legacy_substring_score(self):
+        row = {"id": "b", "product": "rainylens", "messages": [{}, {"content": "Save (Ctrl+S)"}],
+               "required_tokens": ["Ctrl+S"], "reference": "Хадгалах (Ctrl+S)"}
+        for text in ["Хадгалах (Ctrl+S2)", "Хадгалах (Ctrl+S+X)", "Ctrl+S Ctrl+S хадгалах",
+                     "Хадгалах\n(Ctrl+S)"]:
+            with self.subTest(text=text):
+                report = score([row], {"b": text})
+                self.assertTrue(report["details"][0]["tokens_ok"])
+                self.assertFalse(report["details"][0]["format_ok"])
+                self.assertEqual(report["diagnostics"]["format_failures"], 1)
+        self.assertTrue(score([row], {"b": row["reference"]})["details"][0]["format_ok"])
+        row.update(messages=[{}, {"content": "Save"}], required_tokens=[], reference="Хадгалах")
+        for pred in [{}, {"b": None}, {"b": "  "}, {"b": {"text": "Хадгалах"}}]:
+            self.assertFalse(score([row], pred)["details"][0]["format_ok"])
+
     def result(self, prediction):
         row = {"id": "case", "product": "rainydive",
                "messages": [{}, {"content": "Буцаах"}],
