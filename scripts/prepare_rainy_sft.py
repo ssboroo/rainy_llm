@@ -16,12 +16,12 @@ FIELDS = re.compile(
     r"(?:[A-Za-z0-9]+|[+\-=/.,;\[\]])"
     r"|\b(?:F(?:[1-9]|1[0-9]|2[0-4])|Esc)\b"
     r"|#(?:N/A|DIV/0!|REF!|NAME\?|VALUE!|NULL!|NUM!|SPILL!|CALC!)"
-    r"|(?<![A-Za-z0-9])[A-Z]{2,}(?![A-Za-z0-9])|\b(?:mm|ms|kHz|Hz|MHz|fps)\b|\d+(?:\.\d+)?%?"
+    r"|(?<![A-Za-z0-9])[A-Z]{2,}(?![A-Za-z0-9])|\b(?:mm|ms|kHz|Hz|MHz|fps|dBFS|dB|LUFS)\b|(?:(?<![A-Za-z0-9])[+−-])?\d+(?:\.\d+)?%?"
 )
 
 
 MEASURES = re.compile(
-    r"(\{\w+\}|\d+(?:\.\d+)?)\s*(MB|GB|KB|DPI|mm|ms|kHz|Hz|MHz|fps)\b"
+    r"(\{\w+\}|(?:(?<![A-Za-z0-9])[+−-])?\d+(?:\.\d+)?)\s*(MB|GB|KB|DPI|mm|ms|kHz|Hz|MHz|fps|dBFS|dB|LUFS)\b"
 )
 
 
