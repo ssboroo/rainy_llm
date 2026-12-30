@@ -1,6 +1,6 @@
 import json
 import unittest
-from scripts.split_chain_eval import split_cases
+from scripts.split_chain_eval import split_cases, split_by_actions
 
 
 class SplitCases(unittest.TestCase):
@@ -20,3 +20,15 @@ class SplitCases(unittest.TestCase):
             split_cases(train, [case("ЭХ", steps)])
         with self.assertRaises(ValueError):
             split_cases(train, [a, a])
+
+    def test_parameter_only_change(self):
+        def volume(level):
+            return {"action": "set_volume", "params": {"level": level}}
+
+        mute = {"action": "mute", "params": {}}
+        train = [{"product": "rainydive", "messages": [{}, {},
+                  {"content": json.dumps({"steps": [volume(45), mute]})}]}]
+        changed = {"expected": {"steps": [volume(15), mute]}}
+        reversed_order = {"expected": {"steps": [mute, volume(45)]}}
+        self.assertEqual(split_by_actions(train, [changed, reversed_order]),
+                         ([reversed_order], [changed]))
