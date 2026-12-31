@@ -52,9 +52,16 @@ def positional_fields(text):
     return [field for field in PRINTF.findall(text) if field != "%%"]
 
 
+def automatic_fields(text):
+    # Anonymous Python fields consume arguments in occurrence order.
+    return [field for field in FIELDS.findall(text)
+            if field.startswith(("{}", "{:", "{!"))]
+
+
 def same_fields(source, translation):
     translation = re.sub(r"\bМБ\b", "MB", translation)
     return (Counter(FIELDS.findall(source)) == Counter(FIELDS.findall(translation))
+            and automatic_fields(source) == automatic_fields(translation)
             and positional_fields(source) == positional_fields(translation)
             and Counter(MEASURES.findall(source)) == Counter(MEASURES.findall(translation)))
 
