@@ -23,7 +23,8 @@ FIELDS = re.compile(
 
 
 MEASURES = re.compile(
-    r"(\{\w+\}|(?:(?<![A-Za-z0-9])[+−-])?\d+(?:\.\d+)?)\s*(MB|GB|KB|DPI|mm|ms|kHz|Hz|MHz|fps|dBFS|dB|LUFS|kg|mg|km|cm|g|m)\b"
+    r"(\$\{\w+\}|\{\{\w+\}\}|\{\w*(?:![rsa])?(?::[^{}\n]*)?\}"
+    r"|%(?:\d+\$|\(\w+\))?\d*(?:\.\d+)?[sdf]|(?:(?<![A-Za-z0-9])[+−-])?\d+(?:\.\d+)?)\s*(MB|GB|KB|DPI|mm|ms|kHz|Hz|MHz|fps|dBFS|dB|LUFS|kg|mg|km|cm|g|m)\b"
 )
 
 
