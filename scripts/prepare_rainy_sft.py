@@ -10,8 +10,13 @@ from build_rainydive_lens_dataset import normalize, validate, validate_dive_json
 
 
 # Match whole fields before their embedded numbers or capital letters.
+CUE_RANGE = re.compile(
+    r"(?<!\d)(\d{2}:\d{2}:\d{2}[.,]\d{3})[ \t]*-->[ \t]*(\d{2}:\d{2}:\d{2}[.,]\d{3})(?!\d)"
+)
+
+
 FIELDS = re.compile(
-    r"(?<!\d)(?:\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2}(?::\d{2})?)(?!\d)"
+    r"(?<!\d)(?:\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2}(?::\d{2})?(?:[.,]\d{3})?)(?!\d)"
     r"|(?:\$\{\w+\}|\{\{\w+\}\}|\{\w*(?:![rsa])?(?::[^{}\n]*)?\}|%(?:\d+\$|\(\w+\))?\d*(?:\.\d+)?[sdf])(?:\.[a-zA-Z][a-zA-Z0-9]{0,9}\b)*"
     r"|%%|\*\.\*|\*?(?:\.[a-zA-Z][a-zA-Z0-9]{0,9}\b)+"
     r"|[⌘⌥⇧⌃]+(?:F(?:1[0-9]|2[0-4]|[1-9])|[A-Za-z0-9←↑→↓↩⌫⎋+\-=/.,;\[\]])"
@@ -63,6 +68,7 @@ def automatic_fields(text):
 def same_fields(source, translation):
     translation = re.sub(r"\bМБ\b", "MB", translation)
     return (Counter(FIELDS.findall(source)) == Counter(FIELDS.findall(translation))
+            and Counter(CUE_RANGE.findall(source)) == Counter(CUE_RANGE.findall(translation))
             and automatic_fields(source) == automatic_fields(translation)
             and positional_fields(source) == positional_fields(translation)
             and Counter(MEASURES.findall(source)) == Counter(MEASURES.findall(translation)))
