@@ -13,7 +13,7 @@ from build_rainydive_lens_dataset import normalize, validate, validate_dive_json
 FIELDS = re.compile(
     r"(?<!\d)(?:\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2}(?::\d{2})?)(?!\d)"
     r"|(?:\$\{\w+\}|\{\{\w+\}\}|\{\w*(?:![rsa])?(?::[^{}\n]*)?\}|%(?:\d+\$|\(\w+\))?\d*(?:\.\d+)?[sdf])(?:\.[a-zA-Z][a-zA-Z0-9]{0,9}\b)*"
-    r"|%%|\.[a-zA-Z][a-zA-Z0-9]{0,9}\b"
+    r"|%%|\*\.\*|\*?(?:\.[a-zA-Z][a-zA-Z0-9]{0,9}\b)+"
     r"|[⌘⌥⇧⌃]+(?:F(?:1[0-9]|2[0-4]|[1-9])|[A-Za-z0-9←↑→↓↩⌫⎋+\-=/.,;\[\]])"
     r"|(?<![A-Za-z0-9])(?:(?:Ctrl|Shift|Cmd|Command|Alt|Win|Option|Opt|Fn)[ \t]*\+[ \t]*)+"
     r"(?:[A-Za-z0-9]+|[+\-=/.,;\[\]])"
