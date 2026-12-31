@@ -5,6 +5,21 @@ from scripts.translation_lines import checked_translation, serve_lines
 
 
 class TranslationLines(unittest.TestCase):
+    def test_preserve_drawing_formats_and_unit_labels(self):
+        for label, replacement in [("[mm]", "[cm]"), ("[MPa]", "[Pa]"),
+                                   ("2 MPa", "2 kPa"), ("DXF", "SVG"), ("BIM", "Bim"),
+                                   ("ASMT", "DXF"), ("3D", "3"), ("Del", "Esc"), ("*.txt", ".txt")]:
+            with self.subTest(label=label):
+                source = "Show " + label
+                target = "Харуулах " + label
+                self.assertEqual(checked_translation(source, target), target)
+                self.assertFalse(checked_translation(source, "Харуулах"))
+                self.assertFalse(checked_translation(source, "Харуулах " + replacement))
+        self.assertFalse(checked_translation("A [mm], B [cm]", "А [cm], Б [mm]"))
+        self.assertFalse(checked_translation("DXF then SVG", "SVG дараа нь DXF"))
+        self.assertFalse(checked_translation("*.txt then *.csv", "*.csv дараа нь *.txt"))
+        self.assertEqual(checked_translation("DXFile", "Зураг"), "Зураг")
+
     def test_enter_key_identity_and_order(self):
         for source in ("Press Enter to apply", "Hit Enter", "Use the Enter key",
                        "Apply (Enter)", "Press the Enter key"):

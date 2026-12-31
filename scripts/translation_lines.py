@@ -16,15 +16,17 @@ _VALUE = (
     r"(?:\{[A-Za-z0-9_.:-]+\}|%(?:\d+\$)?[-+#]*\d*(?:\.\d+)?[diufgesxX]"
     r"|[+−-]?\d+(?:[.,:/]\d+)*)"
     r"(?:[ \u00a0]*(?:(?:кг|км|(?a:kg|km))(?!\w)"
-    r"|(?a:(?:(?:[kmgt]i?)?B|px|pt|dpi|ppi|fps|mm|cm|ms|[kmg]?Hz|°[CF]?)"
+    r"|(?a:(?:(?:[kmgt]i?)?B|px|pt|dpi|ppi|fps|mm|cm|ms|[kmg]?Hz|[kmg]?Pa|°[CF]?)"
     r"(?![a-z0-9_]))))?"
 )
 _SHEET_ERROR = re.compile(r"#(?:NULL!|REF!|DIV/0!|N/A\b|VALUE!|NAME\?|NUM!|CALC!|SPILL!)")
 _TOKEN = re.compile(
-    _SHORTCUT + "|" + _SHEET_ERROR.pattern + "|" + _VALUE
-    + r"|(?a:\b(?:F(?:[1-9]|1[0-9]|2[0-4])|Esc|Enter)\b)"
+    _SHORTCUT + "|" + _SHEET_ERROR.pattern
+    + r"|(?a:\[(?:mm|cm|[kmg]?Pa)\]|\b(?:[23]D|DXF|SVG|BIM|ASMT)\b)"
+    + "|" + _VALUE
+    + r"|(?a:\b(?:F(?:[1-9]|1[0-9]|2[0-4])|Esc|Enter|Del)\b)"
     r"|%%|%"
-    r"|(?<!\.)\.[A-Za-z][A-Za-z0-9]{0,9}\b"
+    r"|(?<!\.)\*?\.[A-Za-z][A-Za-z0-9]{0,9}\b"
     r"|[{}]", re.IGNORECASE
 )
 _KEY_PREFIX = re.compile(r"\b(?:press|hit|tap|hold)\s+(?:the\s+)?$", re.I)
@@ -75,7 +77,7 @@ def checked_translation(source, answer):
         return [t for t in seq if t[0] in "+−-" or t[0].isdigit() or (t.startswith("%") and "$" not in t)]
 
     def labels(seq):
-        return [t for t in seq if t[0].isalpha() or t.startswith("#")]
+        return [t for t in seq if t[0].isalpha() or t.startswith(("#", "[", "*.", "."))]
 
     if positional(before) != positional(after) or labels(before) != labels(after):
         return ""
