@@ -7,6 +7,26 @@ from scripts.eval_rainydive_lens import load_predictions, score
 
 
 class CommandScoring(unittest.TestCase):
+    def test_ambiguous_predictions_cannot_overwrite_an_error(self):
+        rows = [
+            '{"id":"a","prediction":{"action":"undo","action":"copy","params":{}}}',
+            '{"id":"a","prediction":{"steps":[{"params":{"level":5,"level":7}}]}}',
+            '{"id":"a","id":"b","prediction":"text"}',
+            '{"id":"a","prediction":"first","prediction":"second"}',
+            '{"id":"a","prediction":"first","output":"second"}',
+            '{"id":"a","output":"first"}\n\n{"id":"a","response":"second"}',
+        ]
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "test.jsonl"
+            for data in rows:
+                path.write_text(data, encoding="utf-8")
+                with self.subTest(data=data), self.assertRaisesRegex(
+                        ValueError, r"^Invalid or ambiguous prediction on line [13]$"):
+                    load_predictions(path)
+            path.write_text('\n{"id":"a","output":"хариу"}\n{"id":"b","response":"үгүй"}',
+                            encoding="utf-8")
+            self.assertEqual(load_predictions(path), {"a": "хариу", "b": "үгүй"})
+
     def test_structured_commands_but_only_text_translations(self):
         command = {"action": "undo", "params": {}}
         with tempfile.TemporaryDirectory() as folder:

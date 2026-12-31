@@ -188,11 +188,21 @@ def score(eval_rows: list, predictions: dict) -> dict:
 
 
 def load_predictions(path: Path, *, translation_ids=()) -> dict:
+    """Reject ambiguous records before JSON decoding can discard a command."""
     preds = {}
-    for row in read_jsonl(path):
-        pid = row.get("id")
-        text = row.get("prediction", row.get("output", row.get("response", "")))
-        if pid is not None:
+    with path.open(encoding="utf-8") as source:
+        for number, line in enumerate(source, 1):
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line, object_pairs_hook=_unique_keys)
+                pid = row["id"]
+                if type(pid) not in (str, int) or not str(pid).strip() or pid in preds:
+                    raise ValueError
+                field, = row.keys() & {"prediction", "output", "response"}
+                text = row[field]
+            except (KeyError, TypeError, ValueError, RecursionError):
+                raise ValueError(f"Invalid or ambiguous prediction on line {number}") from None
             # A JSON object containing Mongolian text is not a translation line.
             if pid in translation_ids and not isinstance(text, str):
                 text = ""
