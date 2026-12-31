@@ -70,6 +70,14 @@ def action_sequence(plan):
     return tuple(step["action"] for step in plan.get("steps", []))
 
 
+def missing_declaration(value):
+    # Detect placeholders only. A non-placeholder does not establish rights.
+    key = "".join(ch for ch in value.casefold() if ch.isalnum())
+    return key in {"", "none", "noassertion", "unknown", "pending", "tbd", "na",
+                   "unspecified", "notspecified", "notprovided", "null", "undefined",
+                   "notavailable", "notapplicable", "tobedetermined"}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--strict-chain-eval", action="store_true",
@@ -180,7 +188,8 @@ def main() -> int:
         ):
             parser.error("Invalid provenance metadata")
         if (meta["review"] != "approved"
-                or meta["license"].strip().upper() in {"NONE", "NOASSERTION", "UNKNOWN", "PENDING", "TBD", "N/A"}):
+                or missing_declaration(meta["license"])
+                or missing_declaration(meta["source"])):
             pending += 1
     if args.out:
         if pending:
