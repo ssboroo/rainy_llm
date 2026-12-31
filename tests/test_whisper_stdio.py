@@ -16,6 +16,18 @@ class Partial(io.BytesIO):
 
 
 class Protocol(unittest.TestCase):
+    def test_flat_pcm_keeps_next_reply_aligned(self):
+        quiet = [struct.pack("<I", 16000) + struct.pack("<f", x) * 16000
+                 for x in (.125, -.25, 1., -1.)]
+        # Keep even very quiet changing audio. This is not a volume threshold.
+        audio = struct.pack("<Iff", 2, 0., 1 / 32768)
+        output, decode = io.BytesIO(), Mock(return_value="за")
+        serve(io.BytesIO(b"".join(quiet) + audio), output, decode)
+        word = "за".encode()
+        self.assertEqual(output.getvalue(), b"RD01" + bytes(4 * len(quiet))
+                         + struct.pack("<I", len(word)) + word)
+        decode.assert_called_once_with([0., 1 / 32768])
+
     def test_prompt_matches_tokenizer(self):
         tokens = {"<|mn|>": 12, "<|transcribe|>": 27}
         tokenizer = SimpleNamespace(convert_tokens_to_ids=tokens.get)

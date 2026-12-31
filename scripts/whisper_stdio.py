@@ -28,6 +28,11 @@ def read_exact(stream, size):
     return data
 
 
+def has_variation(samples):
+    """Reject silent and stuck PCM without imposing a loudness threshold."""
+    return len(samples) > 1 and any(value != samples[0] for value in samples)
+
+
 def serve(stream, output, transcribe):
     output.write(b"RD01")
     output.flush()
@@ -45,8 +50,8 @@ def serve(stream, output, transcribe):
         audio = [v for v, in struct.iter_unpack("<f", samples)]
         if not all(math.isfinite(v) for v in audio):
             raise ValueError("Non-finite samples")
-        # Do not ask a generative model to transcribe digital silence.
-        text = transcribe(audio) if any(audio) else ""
+        # A stuck input still needs an empty response frame.
+        text = transcribe(audio) if has_variation(audio) else ""
         result = " ".join(unicodedata.normalize("NFC", text).split()).encode("utf-8")
         output.write(UINT.pack(len(result)) + result)
         output.flush()
@@ -88,6 +93,8 @@ def load(base, adapter):
     model.generation_config.forced_decoder_ids = None
 
     def decode(audio):
+        if not has_variation(audio):
+            return ""
         with torch.inference_mode():
             batch = processor.feature_extractor(
                 audio, sampling_rate=RATE, return_tensors="pt", return_attention_mask=True

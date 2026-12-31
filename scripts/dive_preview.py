@@ -56,12 +56,12 @@ def preview_audio(samples, *, transcribe, predict, render):
     a raw text generator taking chat messages, and a WAV preview renderer.
     """
     import math
-    from .whisper_stdio import MAX_SAMPLES
+    from .whisper_stdio import MAX_SAMPLES, has_variation
     from .build_rainydive_lens_dataset import DIVE_SYSTEM
 
     if not 0 < len(samples) <= MAX_SAMPLES:
         return None
-    if not all(math.isfinite(x) and abs(x) <= 1 for x in samples) or not any(samples):
+    if not all(math.isfinite(x) and abs(x) <= 1 for x in samples) or not has_variation(samples):
         return None
     transcript = transcribe(samples)
     if not _target(transcript):

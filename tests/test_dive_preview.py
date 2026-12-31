@@ -49,15 +49,18 @@ class DivePreview(unittest.TestCase):
         def run(samples):
             return preview_audio(samples, transcribe=decoder, predict=model, render=render)
 
-        for samples in ([], [0.] * 8, [float("nan")], [1.1], [.1] * 160001):
+        for samples in ([], [0.] * 8, [float("nan")], [1.1], [.1, -.1] * 80001,
+                        [.125] * 16000, [-.25] * 16000, [1.] * 16000, [-1.] * 16000):
             self.assertIsNone(run(samples))
         decoder.assert_not_called()
+        model.assert_not_called()
+        render.assert_not_called()
         result = run([.1, -.1])
         self.assertEqual(model.call_args.args[0][-1], {"role": "user", "content": decoder.return_value})
         render.assert_called_once_with(result["reply_mn"])
         model.return_value = json.dumps(command("Notepad"))
-        self.assertIsNone(run([.1]))
+        self.assertIsNone(run([.1, -.1]))
         decoder.return_value = "Нотпад бүү нээ"
-        self.assertIsNone(run([.1]))
+        self.assertIsNone(run([.1, -.1]))
         self.assertEqual(model.call_count, 2)
         self.assertEqual(render.call_count, 1)
