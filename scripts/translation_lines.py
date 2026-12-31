@@ -22,10 +22,11 @@ _VALUE = (
 _SHEET_ERROR = re.compile(r"#(?:NULL!|REF!|DIV/0!|N/A\b|VALUE!|NAME\?|NUM!|CALC!|SPILL!)")
 _TOKEN = re.compile(
     _SHORTCUT + "|" + _SHEET_ERROR.pattern
-    + r"|(?a:\[(?:mm|cm|[kmg]?Pa)\]|\b(?:[23]D|DXF|SVG|BIM|ASMT)\b)"
+    + r"|(?a:\[(?:mm|cm|[kmg]?Pa)\]|\b(?:[23]D|DXF|SVG|BIM|ASMT|CSV)\b)"
     + "|" + _VALUE
     + r"|(?a:\b(?:F(?:[1-9]|1[0-9]|2[0-4])|Esc|Enter|Del)\b)"
-    r"|%%|%"
+    # Match Qt numerus and numbered arguments after printf, before bare %.
+    r"|%%|%L?(?:n|[1-9][0-9]?)|%"
     r"|(?<!\.)\*?\.[A-Za-z][A-Za-z0-9]{0,9}\b"
     r"|[{}]", re.IGNORECASE
 )

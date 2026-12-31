@@ -5,6 +5,20 @@ from scripts.translation_lines import checked_translation, serve_lines
 
 
 class TranslationLines(unittest.TestCase):
+    def test_spreadsheet_format_and_qt_arguments(self):
+        for marker in ("CSV", "%n", "%Ln", "%1", "%L99"):
+            source = "Show " + marker
+            answer = marker + " харуулах"
+            self.assertEqual(checked_translation(source, answer), answer)
+            for other in ("", "%", marker.swapcase(), marker.replace("%", "% "), marker + " " + marker):
+                if other != marker:
+                    self.assertEqual(checked_translation(source, other + " харуулах"), "")
+        self.assertFalse(checked_translation("Export CSV", "TSV экспортлох"))
+        self.assertFalse(checked_translation("Insert %n rows", "%%n мөр нэмэх"))
+        self.assertFalse(checked_translation("Insert %n rows", "%1 мөр нэмэх"))
+        self.assertEqual(checked_translation("Done 50%", "Дууссан 50%"), "Дууссан 50%")
+        self.assertEqual(checked_translation("Value %1$d", "Утга %1$d"), "Утга %1$d")
+
     def test_preserve_drawing_formats_and_unit_labels(self):
         for label, replacement in [("[mm]", "[cm]"), ("[MPa]", "[Pa]"),
                                    ("2 MPa", "2 kPa"), ("DXF", "SVG"), ("BIM", "Bim"),
