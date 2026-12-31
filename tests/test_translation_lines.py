@@ -5,6 +5,29 @@ from scripts.translation_lines import checked_translation, serve_lines
 
 
 class TranslationLines(unittest.TestCase):
+    def test_enter_key_identity_and_order(self):
+        for source in ("Press Enter to apply", "Hit Enter", "Use the Enter key",
+                       "Apply (Enter)", "Press the Enter key"):
+            with self.subTest(source=source):
+                good = "Enter дарна уу"
+                self.assertEqual(checked_translation(source, good), good)
+                for bad in ("Товч дарна уу", "Delete дарна уу", "enter дарна уу",
+                            "Enter Enter дарна уу", "Ctrl+Enter дарна уу"):
+                    self.assertEqual(checked_translation(source, bad), "")
+        self.assertEqual(checked_translation("Press Enter then Ctrl+S", "Ctrl+S дараа Enter"), "")
+        self.assertEqual(checked_translation("Press Esc or Enter", "Esc дар"), "")
+
+    def test_enter_verb_and_chord(self):
+        for source, good in [
+            ("Enter your name", "Нэрээ оруулна уу"),
+            ("Enter text and press Enter", "Текст оруулаад Enter дар"),
+            ("Press Ctrl+Enter", "Ctrl+Enter дарна уу"),
+            ("Press Esc or Enter", "Esc эсвэл Enter дар"),
+            ("Press F1 then enter a name", "F1 дараад нэр оруул"),
+            ("Enter a value", "Утга оруул"),
+        ]:
+            self.assertEqual(checked_translation(source, good), good)
+
     def test_metric_unit_identity(self):
         for unit, other in [("kg", "km"), ("км", "кг"), ("кг", "км"), ("km", "kg")]:
             with self.subTest(unit=unit):

@@ -22,11 +22,33 @@ _VALUE = (
 _SHEET_ERROR = re.compile(r"#(?:NULL!|REF!|DIV/0!|N/A\b|VALUE!|NAME\?|NUM!|CALC!|SPILL!)")
 _TOKEN = re.compile(
     _SHORTCUT + "|" + _SHEET_ERROR.pattern + "|" + _VALUE
-    + r"|(?a:\b(?:F(?:[1-9]|1[0-9]|2[0-4])|Esc)\b)"
+    + r"|(?a:\b(?:F(?:[1-9]|1[0-9]|2[0-4])|Esc|Enter)\b)"
     r"|%%|%"
     r"|(?<!\.)\.[A-Za-z][A-Za-z0-9]{0,9}\b"
     r"|[{}]", re.IGNORECASE
 )
+_KEY_PREFIX = re.compile(r"\b(?:press|hit|tap|hold)\s+(?:the\s+)?$", re.I)
+_KEY_SEQUENCE = re.compile(r"(?:,|\bthen|\bor|\band)\s*$", re.I)
+
+
+def _source_tokens(text):
+    # In English, Enter is also a verb. Chords are already a single token.
+    last_key_end = None
+    for match in _TOKEN.finditer(text):
+        if match[0].lower() == "enter":
+            left, right = text[:match.start()].rstrip(), text[match.end():].lstrip()
+            sequence = (last_key_end is not None
+                        and _KEY_SEQUENCE.fullmatch(text[last_key_end:match.start()].strip())
+                        and (not right or re.match(r"(?:to\b|[.,;:!?])", right, re.I)))
+            if not (sequence or (not left and not right)
+                    or _KEY_PREFIX.search(text, 0, match.start())
+                    or re.match(r"key\b", right, re.I)
+                    or (left.endswith("(") and right.startswith(")"))
+                    or (left.endswith("[") and right.startswith("]"))):
+                continue
+        if match[0][0].isalpha():
+            last_key_end = match.end()
+        yield match[0]
 
 
 def single_line(text):
@@ -44,7 +66,7 @@ def checked_translation(source, answer):
         return source if answer == source else ""
     if not re.search("[А-Яа-яӨөҮүЁё]", answer):
         return ""
-    before, after = _TOKEN.findall(source), _TOKEN.findall(answer)
+    before, after = list(_source_tokens(source)), _TOKEN.findall(answer)
     if Counter(before) != Counter(after):
         return ""
 
