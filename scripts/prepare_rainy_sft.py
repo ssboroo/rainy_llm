@@ -66,8 +66,14 @@ def same_fields(source, translation):
             and Counter(MEASURES.findall(source)) == Counter(MEASURES.findall(translation)))
 
 
+def action_sequence(plan):
+    return tuple(step["action"] for step in plan.get("steps", []))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--strict-chain-eval", action="store_true",
+                        help="Reject extra evaluation chains with training action sequences, ignoring parameters")
     parser.add_argument("--base", required=True, type=Path)
     parser.add_argument("--add", required=True, action="append", type=Path)
     parser.add_argument("--eval", required=True, type=Path)
@@ -126,6 +132,8 @@ def main() -> int:
             training_plan(r["messages"][2]["content"])
             for r in rows if r["product"] == "rainydive"
         }
+        train_sequences = {action_sequence(json.loads(plan)) for plan in train_plans}
+        shared_sequences = []
         shared_plans = []
         train_keys = {normalize(row["messages"][1]["content"]) for row in rows}
         for path in args.extra_eval:
@@ -150,6 +158,10 @@ def main() -> int:
                         shared_plans.append(case_id)
                     if validate_dive_json(json.dumps(expected)) or len(expected.get("steps", [])) > 20:
                         report["errors"].append(f"Invalid held-out command in {path}: {case_id}")
+                    elif "steps" in expected and action_sequence(expected) in train_sequences:
+                        shared_sequences.append(case_id)
+                        if args.strict_chain_eval:
+                            report["errors"].append(f"Training action sequence in {path}: {case_id}")
     except (KeyError, TypeError, ValueError, IndexError) as exc:
         parser.error(f"Invalid dataset row: {exc}")
     if report["errors"]:
@@ -178,6 +190,7 @@ def main() -> int:
         "baseline": len(baseline),
         "batches": batches,
         "pending_review": pending,
+        "extra_chain_ids_with_training_actions": sorted(shared_sequences),
         "extra_chain_ids_seen_in_training": sorted(shared_plans),
         "held_out": len(held_keys),
         "additions": len(additions),
