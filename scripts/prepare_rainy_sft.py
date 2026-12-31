@@ -65,9 +65,16 @@ def automatic_fields(text):
             if field.startswith(("{}", "{:", "{!"))]
 
 
+# A numeric multiset alone misses width/height swaps.
+DIMENSIONS = re.compile(
+    r"(?<![\w.])(\d+)[ \t]*[xX×][ \t]*(\d+)(?:[ \t]*[xX×][ \t]*(\d+))?(?!\d)"
+)
+
+
 def same_fields(source, translation):
     translation = re.sub(r"\bМБ\b", "MB", translation)
     return (Counter(FIELDS.findall(source)) == Counter(FIELDS.findall(translation))
+            and Counter(DIMENSIONS.findall(source)) == Counter(DIMENSIONS.findall(translation))
             and Counter(CUE_RANGE.findall(source)) == Counter(CUE_RANGE.findall(translation))
             and automatic_fields(source) == automatic_fields(translation)
             and positional_fields(source) == positional_fields(translation)
