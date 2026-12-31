@@ -86,13 +86,14 @@ def execute_plan(
 
     for index, (action, params, handler) in enumerate(resolved):
         try:
-            if handler.requires_confirmation or action not in LOW_RISK:
-                if confirm is None or confirm(action, dict(params)) is not True:
-                    return PlanResult(index, "confirmation_required")
-
-            outcome = handler.run(dict(params))
-            if outcome == "retryable_no_effect" and handler.retry_safe and action in LOW_RISK:
+            for attempt in range(2):
+                if handler.requires_confirmation or action not in LOW_RISK:
+                    if confirm is None or confirm(action, dict(params)) is not True:
+                        return PlanResult(index, "confirmation_required")
                 outcome = handler.run(dict(params))
+                if (attempt or outcome != "retryable_no_effect"
+                        or not handler.retry_safe or action not in LOW_RISK):
+                    break
             if outcome != "applied":
                 return PlanResult(index, "action_failed")
             if handler.verify(dict(params)) is not True:
