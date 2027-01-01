@@ -28,6 +28,12 @@ LOW_RISK = frozenset({
 })
 
 
+# Explicit direction controls can disguise targets in approval dialogs.
+BIDI_CONTROLS = frozenset(map(chr, (
+    0x061C, 0x200E, 0x200F, *range(0x202A, 0x202F), *range(0x2066, 0x206A),
+)))
+
+
 def unique_fields(pairs):
     result = {}
     for key, value in pairs:
@@ -59,7 +65,7 @@ def execute_plan(
         # Native adapters may truncate at NUL or reject unpaired surrogates.
         for value in step["params"].values():
             if isinstance(value, str):
-                if "\x00" in value:
+                if "\x00" in value or not BIDI_CONTROLS.isdisjoint(value):
                     return PlanResult(0, "invalid_plan")
                 try:
                     value.encode("utf-8")
