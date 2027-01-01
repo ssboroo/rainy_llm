@@ -23,7 +23,7 @@ FIELDS = re.compile(
     r"|%%|\*\.\*|\*?(?:\.[a-zA-Z][a-zA-Z0-9]{0,9}\b)+"
     r"|[⌘⌥⇧⌃]+(?:F(?:1[0-9]|2[0-4]|[1-9])|[A-Za-z0-9←↑→↓↩⌫⎋+\-=/.,;\[\]])"
     r"|(?<![A-Za-z0-9])(?:(?:Ctrl|Shift|Cmd|Command|Alt|Win|Option|Opt|Fn)[ \t]*\+[ \t]*)+"
-    r"(?:[A-Za-z0-9]+|[+\-=/.,;\[\]])"
+    r"(?:[A-Za-z0-9]+|[←↑→↓↩⌫⎋+\-=/.,;\[\]])"
     r"|\b(?:F(?:[1-9]|1[0-9]|2[0-4])|Esc)\b"
     r"|#(?:N/A|DIV/0!|REF!|NAME\?|VALUE!|NULL!|NUM!|SPILL!|CALC!)"
     r"|(?<![A-Za-z0-9])[A-Z]{2,}[0-9]*(?![A-Za-z0-9])|\b(?:mm|ms|kHz|Hz|MHz|fps|dBFS|dB|LUFS|kg|mg|km|cm|g|m)\b|(?:(?<![A-Za-z0-9])[+−-])?\d+(?:\.\d+)?%?"
