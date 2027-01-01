@@ -5,6 +5,26 @@ from scripts.translation_lines import checked_translation, serve_lines
 
 
 class TranslationLines(unittest.TestCase):
+    def test_zero_based_argument_is_atomic(self):
+        source = "Offset %0 by %1"
+        good = "%0 утгыг %1 нэгжээр шилжүүлэх"
+        self.assertEqual(checked_translation(source, good), good)
+        for marker in ("% 0", "%\u00a00", "0%", "%", "%00", "%0 %0", ""):
+            self.assertFalse(checked_translation(source, good.replace("%0", marker)))
+        self.assertFalse(checked_translation(source, "%1 утгыг %0 нэгжээр шилжүүлэх"))
+        self.assertFalse(checked_translation("Width %08d", "Өргөн %0 8d"))
+
+    def test_technical_labels_and_encoding_are_preserved(self):
+        for label, changed in (("CSS", "HTML"), ("JSX", "TSX"), ("OBJ", "FBX"),
+                               ("UTF-16", "ANSI-16"), ("UTF-8", "8"), ("UTF-32LE", "UTF-32BE")):
+            with self.subTest(label=label):
+                source = f"Check {label}"
+                good = f"{label}-г шалгах"
+                self.assertEqual(checked_translation(source, good), good)
+                for other in ("", label.lower(), changed, label + " " + label):
+                    self.assertFalse(checked_translation(source, f"{other} шалгах"))
+        self.assertEqual(checked_translation("Load OBJECT", "Объект ачаалах"), "Объект ачаалах")
+
     def test_go_value_placeholder_preserves_verb_flags_and_position(self):
         for fmt in ("%v", "%+v", "%#v", "%08.2v"):
             source = f"Read %s: {fmt}"

@@ -28,6 +28,7 @@ _MESH_TYPE = re.compile(
 _TOKEN = re.compile(
     _SHORTCUT + "|" + _SHEET_ERROR.pattern
     + r"|(?-i:\bUV(?:[0-9]+)?\b|\bUV(?=s\b))"
+    + r"|(?a-i:\b(?:CSS|JSX|OBJ|UTF-(?:8|(?:16|32)(?:LE|BE)?))\b)"
     + r"|(?a:\[(?:mm|cm|[kmg]?Pa)\]|\b(?:[23]D|DXF|SVG|BIM|ASMT|CSV|ASCII)\b)"
     # A key chord takes precedence. Preserve uppercase axis and vector
     # labels in order without matching the English verb "shift" or pronoun I.
@@ -37,8 +38,8 @@ _TOKEN = re.compile(
     + r"|\((?:=|GROUP BY|ORDER BY|ZIP|TAR\.GZ)\)"
     + "|" + _VALUE
     + r"|(?a:\b(?:F(?:[1-9]|1[0-9]|2[0-4])|Esc|Enter|Del)\b)"
-    # Match Qt numerus and numbered arguments after printf, before bare %.
-    r"|%%|%L?(?:n|[1-9][0-9]?)|%"
+    # Keep zero-based arguments intact. printf widths take precedence.
+    r"|%%|%0(?!\d)|%L?(?:n|[1-9][0-9]?)|%"
     r"|(?<!\.)\*?\.[A-Za-z][A-Za-z0-9]{0,9}\b"
     r"|[{}]", re.IGNORECASE
 )
