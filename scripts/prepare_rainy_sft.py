@@ -26,14 +26,14 @@ FIELDS = re.compile(
     r"(?:[A-Za-z0-9]+|[←↑→↓↩⌫⎋+\-=/.,;\[\]])"
     r"|\b(?:F(?:[1-9]|1[0-9]|2[0-4])|Esc)\b"
     r"|#(?:N/A|DIV/0!|REF!|NAME\?|VALUE!|NULL!|NUM!|SPILL!|CALC!)"
-    r"|(?<![A-Za-z0-9])[A-Z]{2,}[0-9]*(?![A-Za-z0-9])|\b(?:mm|ms|kHz|Hz|MHz|fps|dBFS|dB|LUFS|kg|mg|km|cm|g|m)\b|(?:(?<![A-Za-z0-9])[+−-])?\d+(?:\.\d+)?%?"
+    r"|(?<![A-Za-z0-9])[A-Z]{2,}[0-9]*(?![A-Za-z0-9])|\b(?:KiB|MiB|GiB|TiB|mm|ms|kHz|Hz|MHz|fps|dBFS|dB|LUFS|kg|mg|km|cm|g|m)\b|(?:(?<![A-Za-z0-9])[+−-])?\d+(?:\.\d+)?%?"
 )
 
 
 MEASURES = re.compile(
     r"(\$\{\w+\}|\{\{\w+\}\}|\{\w*(?:![rsa])?(?::[^{}\n]*)?\}"
     r"|%(?:\d+\$|\(\w+\))?\d*(?:\.\d+)?[sdf]|(?:(?<![A-Za-z0-9])[+−-])?\d+(?:\.\d+)?)\s*"
-    r"((?<!\s)%%?(?![a-zA-Z0-9.(%])|(?:MB|GB|KB|DPI|mm|ms|kHz|Hz|MHz|fps|dBFS|dB|LUFS|kg|mg|km|cm|g|m)\b)"
+    r"((?<!\s)%%?(?![a-zA-Z0-9.(%])|(?:KiB|MiB|GiB|TiB|TB|MB|GB|KB|DPI|mm|ms|kHz|Hz|MHz|fps|dBFS|dB|LUFS|kg|mg|km|cm|g|m)\b)"
 )
 
 
