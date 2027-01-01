@@ -5,6 +5,29 @@ from scripts.translation_lines import checked_translation, serve_lines
 
 
 class TranslationLines(unittest.TestCase):
+    def test_desktop_names_and_mime(self):
+        for source, label in (("GNOME settings", "GNOME"), ("Restart Nautilus", "Nautilus"),
+                              ("Read MIME", "MIME"), ("Select mime type", "MIME")):
+            target = f"{label} шалгах"
+            self.assertEqual(checked_translation(source, target), target)
+            for wrong in ("", "MINE", label + " " + label):
+                self.assertFalse(checked_translation(source, target.replace(label, wrong)))
+        self.assertTrue(checked_translation("They mime", "Тэд дуурайдаг"))
+
+    def test_editing_keys_are_not_interchangeable(self):
+        for key, other in (("Delete", "Backspace"), ("Backspace", "Delete")):
+            target = f"{key} товчийг дар"
+            for source in (f"Press {key}", f"Map the {key} key", f"Reset ({key})"):
+                with self.subTest(source=source):
+                    self.assertEqual(checked_translation(source, target), target)
+                    for wrong in ("", other, key.lower(), key + " " + key, "Ctrl+" + key):
+                        self.assertFalse(checked_translation(source, target.replace(key, wrong)))
+        self.assertTrue(checked_translation("Press Backspace or Delete", "Backspace эсвэл Delete дар"))
+        self.assertFalse(checked_translation("Press Backspace or Delete", "Delete эсвэл Backspace дар"))
+        self.assertTrue(checked_translation("Press Ctrl+Delete", "Ctrl+Delete дар"))
+        for verb in ("Delete", "Delete a row", "Click to delete all"):
+            self.assertTrue(checked_translation(verb, "Устгах"))
+
     def test_database_and_connection_names(self):
         for label in ("SSL", "SQL", "MySQL", "InnoDB"):
             source = f"Check {label}"

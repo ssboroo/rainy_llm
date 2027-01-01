@@ -30,6 +30,7 @@ _TOKEN = re.compile(
     + r"|(?-i:\bUV(?:[0-9]+)?\b|\bUV(?=s\b))"
     + r"|(?a-i:\b(?:CSS|JSX|OBJ|UTF-(?:8|(?:16|32)(?:LE|BE)?))\b)"
     + r"|(?a-i:\b(?:SQL|MySQL|InnoDB|SSL)\b)"
+    + r"|(?a-i:\b(?:GNOME|Nautilus|MIME)\b)"
     + r"|(?a:\[(?:mm|cm|[kmg]?Pa)\]|\b(?:[23]D|DXF|SVG|BIM|ASMT|CSV|ASCII)\b)"
     # A key chord takes precedence. Preserve uppercase axis and vector
     # labels in order without matching the English verb "shift" or pronoun I.
@@ -38,7 +39,7 @@ _TOKEN = re.compile(
     + r"|(?-i:\b(?:u/v|[uv]))(?=(?:-|\s+)(?:directions?|чиглэл(?:үүд)?)\b)"
     + r"|\((?:=|GROUP BY|ORDER BY|ZIP|TAR\.GZ)\)"
     + "|" + _VALUE
-    + r"|(?a:\b(?:F(?:[1-9]|1[0-9]|2[0-4])|Esc|Enter|Del)\b)"
+    + r"|(?a:\b(?:F(?:[1-9]|1[0-9]|2[0-4])|Esc|Enter|Del|Delete|Backspace)\b)"
     # Keep zero-based arguments intact. printf widths take precedence.
     r"|%%|%0(?!\d)|%L?(?:n|[1-9][0-9]?)|%"
     r"|(?<!\.)\*?\.[A-Za-z][A-Za-z0-9]{0,9}\b"
@@ -49,15 +50,17 @@ _KEY_SEQUENCE = re.compile(r"(?:,|\bthen|\bor|\band)\s*$", re.I)
 
 
 def _source_tokens(text):
-    # In English, Enter is also a verb. Chords are already a single token.
+    # Enter and Delete can be verbs. A bare Delete menu action is translatable.
+    # Normalize the protocol name in "mime type", not the English verb.
+    text = re.sub(r"\bmime(?=\s+types?\b)", "MIME", text)
     last_key_end = None
     for match in _TOKEN.finditer(text):
-        if match[0].lower() == "enter":
+        if match[0].lower() in {"enter", "delete"}:
             left, right = text[:match.start()].rstrip(), text[match.end():].lstrip()
             sequence = (last_key_end is not None
                         and _KEY_SEQUENCE.fullmatch(text[last_key_end:match.start()].strip())
                         and (not right or re.match(r"(?:to\b|[.,;:!?])", right, re.I)))
-            if not (sequence or (not left and not right)
+            if not (sequence or (not left and not right and match[0].lower() == "enter")
                     or _KEY_PREFIX.search(text, 0, match.start())
                     or re.match(r"key\b", right, re.I)
                     or (left.endswith("(") and right.startswith(")"))
