@@ -20,8 +20,14 @@ _VALUE = (
     r"(?![a-z0-9_]))))?"
 )
 _SHEET_ERROR = re.compile(r"#(?:NULL!|REF!|DIV/0!|N/A\b|VALUE!|NAME\?|NUM!|CALC!|SPILL!)")
+# Type names can legitimately trade places in a Mongolian sentence. Check
+# their multiplicities separately from ordered channel labels and shortcuts.
+_MESH_TYPE = re.compile(
+    r"\b(?:ArrayMesh|MeshInstance3D|StaticBody3D|Skeleton3D|SkeletonProfile|PRIMITIVE_TRIANGLES)\b"
+)
 _TOKEN = re.compile(
     _SHORTCUT + "|" + _SHEET_ERROR.pattern
+    + r"|(?-i:\bUV(?:[0-9]+)?\b|\bUV(?=s\b))"
     + r"|(?a:\[(?:mm|cm|[kmg]?Pa)\]|\b(?:[23]D|DXF|SVG|BIM|ASMT|CSV|ASCII)\b)"
     # A key chord takes precedence. Preserve uppercase axis and vector
     # labels in order without matching the English verb "shift" or pronoun I.
@@ -74,6 +80,8 @@ def checked_translation(source, answer):
     if _SHEET_ERROR.fullmatch(source):
         return source if answer == source else ""
     if not re.search("[А-Яа-яӨөҮүЁё]", answer):
+        return ""
+    if Counter(_MESH_TYPE.findall(source)) != Counter(_MESH_TYPE.findall(answer)):
         return ""
     before, after = list(_source_tokens(source)), _TOKEN.findall(answer)
     if Counter(before) != Counter(after):

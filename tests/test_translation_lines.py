@@ -5,6 +5,29 @@ from scripts.translation_lines import checked_translation, serve_lines
 
 
 class TranslationLines(unittest.TestCase):
+    def test_uv_channel_is_not_just_a_number(self):
+        for src, good, bad in (
+            ("Select UV", "UV-г сонгох", "Сонгох"),
+            ("Edit UVs", "UV засах", "uv засах"),
+            ("Select UV1", "UV1-ийг сонгох", "XY1-ийг сонгох"),
+            ("Show UV2", "UV2-г үзэх", "UV 2 харах"),
+            ("UV1 to UV2", "UV1-ээс UV2 руу", "UV2-оос UV1 рүү"),
+            ("UV map", "UV зураг", "UV UV зураг"),
+        ):
+            with self.subTest(src=src):
+                self.assertEqual(checked_translation(src, good), good)
+                self.assertFalse(checked_translation(src, bad))
+        self.assertTrue(checked_translation("SUV", "Машин"))
+
+    def test_mesh_types_can_move_but_not_change(self):
+        source = "Add ArrayMesh to MeshInstance3D"
+        good = "MeshInstance3D-д ArrayMesh нэмэх"
+        self.assertEqual(checked_translation(source, good), good)
+        for bad in (good.replace("MeshInstance3D", "StaticBody3D"),
+                    good.replace("ArrayMesh", ""), good.replace("ArrayMesh", "Arraymesh"),
+                    good + " ArrayMesh"):
+            self.assertFalse(checked_translation(source, bad))
+
     def test_parenthesized_sql_clause(self):
         source = "Group (GROUP BY)"
         good = "Бүлэг (GROUP BY)"
