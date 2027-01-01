@@ -22,7 +22,13 @@ _VALUE = (
 _SHEET_ERROR = re.compile(r"#(?:NULL!|REF!|DIV/0!|N/A\b|VALUE!|NAME\?|NUM!|CALC!|SPILL!)")
 _TOKEN = re.compile(
     _SHORTCUT + "|" + _SHEET_ERROR.pattern
-    + r"|(?a:\[(?:mm|cm|[kmg]?Pa)\]|\b(?:[23]D|DXF|SVG|BIM|ASMT|CSV)\b)"
+    + r"|(?a:\[(?:mm|cm|[kmg]?Pa)\]|\b(?:[23]D|DXF|SVG|BIM|ASMT|CSV|ASCII)\b)"
+    # A key chord takes precedence. Preserve uppercase axis and vector
+    # labels in order without matching the English verb "shift" or pronoun I.
+    + r"|(?a-i:\b(?:[XYZ]|I,J,K|I,K|SHIFT)\b)"
+    + r"|(?-i:\bB-)(?=spline\b|сплайн[а-яёөү]*\b)"
+    + r"|(?-i:\b(?:u/v|[uv]))(?=(?:-|\s+)(?:directions?|чиглэл(?:үүд)?)\b)"
+    + r"|\(=\)"
     + "|" + _VALUE
     + r"|(?a:\b(?:F(?:[1-9]|1[0-9]|2[0-4])|Esc|Enter|Del)\b)"
     # Match Qt numerus and numbered arguments after printf, before bare %.
@@ -78,7 +84,7 @@ def checked_translation(source, answer):
         return [t for t in seq if t[0] in "+−-" or t[0].isdigit() or (t.startswith("%") and "$" not in t)]
 
     def labels(seq):
-        return [t for t in seq if t[0].isalpha() or t.startswith(("#", "[", "*.", "."))]
+        return [t for t in seq if t[0].isalpha() or t.startswith(("#", "[", "*.", ".", "(=)"))]
 
     if positional(before) != positional(after) or labels(before) != labels(after):
         return ""

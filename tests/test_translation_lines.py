@@ -5,6 +5,28 @@ from scripts.translation_lines import checked_translation, serve_lines
 
 
 class TranslationLines(unittest.TestCase):
+    def test_coordinate_and_encoding_labels(self):
+        for source, ok, wrong in [
+            ("Save ASCII", "ASCII хадгалах", "хадгалах"),
+            ("Read ASCII", "ASCII унших", "ascii унших"),
+            ("Select X", "X сонгох", "Y сонгох"),
+            ("Swap X/Z", "X ба Z солих", "Z ба X солих"),
+            ("I,J,K (axes)", "I,J,K (тэнхлэгүүд)", "I,K (тэнхлэгүүд)"),
+            ("Hold SHIFT", "SHIFT дар", "дар"),
+            ("Make B-spline", "B-сплайн зурах", "сплайн зурах"),
+            ("u/v directions", "u/v чиглэлүүд", "v/u чиглэлүүд"),
+            ("v direction", "v чиглэл", "u чиглэл"),
+            ("u-Direction", "u чиглэл", "v чиглэл"),
+            ("v-Direction", "v чиглэл", "чиглэл"),
+            ("Formula (=)", "Томьёо (=)", "Томьёо"),
+            ("Press SHIFT+Z", "SHIFT+Z дар", "SHIFT Z дар"),
+        ]:
+            with self.subTest(source=source):
+                self.assertEqual(checked_translation(source, ok), ok)
+                self.assertEqual(checked_translation(source, wrong), "")
+        for phrase in ("Shift left", "The XYZ plane", "Read ASCIIcode", "I agree"):
+            self.assertTrue(checked_translation(phrase, "жишээ"))
+
     def test_spreadsheet_format_and_qt_arguments(self):
         for marker in ("CSV", "%n", "%Ln", "%1", "%L99"):
             source = "Show " + marker
