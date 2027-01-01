@@ -79,9 +79,14 @@ def web_links(text):
     return Counter(url.rstrip(".,") for url in WEB_LINK.findall(text))
 
 
+CELL = r"\$?[A-Z]{1,3}\$?[1-9][0-9]{0,6}"
+CELL_REF = re.compile(rf"(?<![A-Za-z0-9_$]){CELL}(?::{CELL})?(?![A-Za-z0-9_])")
+
+
 def same_fields(source, translation):
     translation = re.sub(r"\bМБ\b", "MB", translation)
     return (Counter(FIELDS.findall(source)) == Counter(FIELDS.findall(translation))
+            and Counter(CELL_REF.findall(source)) == Counter(CELL_REF.findall(translation))
             and web_links(source) == web_links(translation)
             and Counter(DIMENSIONS.findall(source)) == Counter(DIMENSIONS.findall(translation))
             and Counter(CUE_RANGE.findall(source)) == Counter(CUE_RANGE.findall(translation))
