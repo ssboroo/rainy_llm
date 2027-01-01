@@ -72,9 +72,17 @@ DIMENSIONS = re.compile(
 )
 
 
+WEB_LINK = re.compile(r"""https?://[^\s<>"'«»“”]+""", re.I)
+
+
+def web_links(text):
+    return Counter(url.rstrip(".,") for url in WEB_LINK.findall(text))
+
+
 def same_fields(source, translation):
     translation = re.sub(r"\bМБ\b", "MB", translation)
     return (Counter(FIELDS.findall(source)) == Counter(FIELDS.findall(translation))
+            and web_links(source) == web_links(translation)
             and Counter(DIMENSIONS.findall(source)) == Counter(DIMENSIONS.findall(translation))
             and Counter(CUE_RANGE.findall(source)) == Counter(CUE_RANGE.findall(translation))
             and automatic_fields(source) == automatic_fields(translation)
