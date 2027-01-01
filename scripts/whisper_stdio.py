@@ -1,7 +1,7 @@
 """Offline CPU transcription over RD01. Supply local base and adapter directories.
 
 The client sends a little-endian uint32 sample count and mono 16 kHz float32
-PCM. Replies carry a byte count followed by UTF-8 text. No commands are run.
+PCM in [-1, 1]. Replies carry a byte count followed by UTF-8 text. No commands are run.
 """
 import argparse
 import math
@@ -48,10 +48,14 @@ def serve(stream, output, transcribe):
             raise ValueError("Missing PCM")
         samples = memoryview(payload)
         audio = [v for v, in struct.iter_unpack("<f", samples)]
-        if not all(math.isfinite(v) for v in audio):
-            raise ValueError("Non-finite samples")
+        if not all(math.isfinite(v) and abs(v) <= 1 for v in audio):
+            raise ValueError("Invalid normalized PCM")
         # A stuck input still needs an empty response frame.
         text = transcribe(audio) if has_variation(audio) else ""
+        # Match the single-phrase preview before folding spaces. A rejected
+        # transcript still consumes exactly one response on the wire.
+        if any(unicodedata.category(c).startswith("C") or c in "\u2028\u2029" for c in text):
+            text = ""
         result = " ".join(unicodedata.normalize("NFC", text).split()).encode("utf-8")
         output.write(UINT.pack(len(result)) + result)
         output.flush()

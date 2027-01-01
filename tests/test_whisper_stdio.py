@@ -16,6 +16,26 @@ class Partial(io.BytesIO):
 
 
 class Protocol(unittest.TestCase):
+    def test_out_of_range_pcm_does_not_reach_decoder(self):
+        for level in (1.01, -1.01, 1e35):
+            output, decode = io.BytesIO(), Mock(return_value="за")
+            payload = struct.pack("<Iff", 2, 0., level)
+            with self.subTest(level=level), self.assertRaises(ValueError):
+                serve(Partial(payload), output, decode)
+            decode.assert_not_called()
+            self.assertEqual(output.getvalue(), b"RD01")
+
+    def test_multiline_and_hidden_controls_do_not_form_commands(self):
+        # Joining lines can turn separate fragments into one valid command.
+        invalid = ["Тооны" + sep + "машин нээ" for sep in
+                   ("\n", "\r\n", "\t", "\x00", "\u200b", "\u202e", "\u2028", "\u2029")]
+        packet = struct.pack("<Iff", 2, -1., 1.)
+        output = io.BytesIO()
+        serve(Partial(packet * (len(invalid) + 1)), output, Mock(side_effect=invalid + ["За"]))
+        word = "За".encode()
+        self.assertEqual(output.getvalue(), b"RD01" + bytes(4 * len(invalid))
+                         + struct.pack("<I", len(word)) + word)
+
     def test_flat_pcm_keeps_next_reply_aligned(self):
         quiet = [struct.pack("<I", 16000) + struct.pack("<f", x) * 16000
                  for x in (.125, -.25, 1., -1.)]
@@ -57,7 +77,7 @@ class Protocol(unittest.TestCase):
     def test_two_requests_with_fragmented_reads(self):
         audio = struct.pack("<Iff", 2, -.5, .25)
         output = io.BytesIO()
-        decode = Mock(side_effect=["  Өглөөний\nмэнд  ", "е\u0308с"])
+        decode = Mock(side_effect=["  Өглөөний \u00a0мэнд  ", "е\u0308с"])
         serve(Partial(audio * 2), output, decode)
         expected = b"RD01"
         for word in ("Өглөөний мэнд", "ёс"):

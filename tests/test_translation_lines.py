@@ -5,6 +5,29 @@ from scripts.translation_lines import checked_translation, serve_lines
 
 
 class TranslationLines(unittest.TestCase):
+    def test_preserve_storage_and_transfer_rate(self):
+        for value in ("%.1f", "2.5", "{rate}"):
+            for unit in ("MB", "МБ", "ГБ", "KB"):
+                speed = f"{value} {unit}/s"
+                target = f"Хурд {speed}"
+                self.assertEqual(checked_translation("Rate " + speed, target), target)
+                for change in ("", "/S", "/s/s", "/min", "/sX", " /s"):
+                    bad = target.replace("/s", change)
+                    self.assertFalse(checked_translation("Rate " + speed, bad))
+                self.assertFalse(checked_translation("Size " + speed[:-2], target))
+        self.assertFalse(checked_translation("File 5 МБ", "Файл 5 ГБ"))
+        self.assertFalse(checked_translation("Size 2 МБ, free 1 ГБ", "Хэмжээ 2 ГБ, сул 1 МБ"))
+        self.assertFalse(checked_translation("Size in MB", "Хэмжээ GB-аар"))
+        self.assertTrue(checked_translation("Size in MB", "Хэмжээ MB-аар"))
+
+    def test_browser_address_labels(self):
+        for name, other in (("URL", "URI"), ("URI", "URL")):
+            source = f"Enter {name}"
+            self.assertTrue(checked_translation(source, name + " оруулах"))
+            for altered in ("", other, name.lower(), "X" + name, name + " " + name):
+                self.assertFalse(checked_translation(source, altered + " оруулах"))
+        self.assertTrue(checked_translation("Curl the edge", "Ирмэгийг нугалах"))
+
     def test_model_wrappers_never_reach_the_translation_stream(self):
         bad = ["<think>тайлбар</think>Хадгалах", "</think>Хадгалах",
                "<THINK>Хадгалах", "Хадгалах<|im_end|>", "<|im_start|>assistant Хадгалах",

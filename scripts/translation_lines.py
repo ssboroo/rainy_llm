@@ -10,13 +10,18 @@ _SHORTCUT = (
     r"(?<![A-Za-z0-9_])(?ai:Ctrl|Control|Alt|Shift|Cmd|Command|Win|Meta|Option|Opt|Fn)"
     r"(?:[ \u00a0]*\+[ \u00a0]*(?a:[A-Za-z0-9]+|[+\-=,./\\`\[\];']))+\+*"
 )
+# Keep the denominator with the byte unit. A bare capacity and a transfer
+# rate have different meanings even when the number and numerator agree.
+_DENOMINATOR = r"(?!\w)(?:[ \u00a0]*/\w*)*"
+_BYTES = r"(?:(?a:(?:[kmgt]i?)?B)|[КМГТ]Б)" + _DENOMINATOR
 # Match a unit with its value so that swapping two units cannot preserve
 # the token counts. Keep the original spelling, case and spacing.
 _VALUE = (
     r"(?:\{[A-Za-z0-9_.:-]+\}|%(?:\d+\$)?[-+#]*\d*(?:\.\d+)?[diufgesxXv]"
     r"|[+−-]?\d+(?:[.,:/]\d+)*)"
     r"(?:[ \u00a0]*(?:(?:кг|км|(?a:kg|km))(?!\w)"
-    r"|(?a:(?:(?:[kmgt]i?)?B|px|pt|dpi|ppi|fps|mm|cm|ms|[kmg]?Hz|[kmg]?Pa|°[CF]?)"
+    + "|" + _BYTES
+    + r"|(?a:(?:px|pt|dpi|ppi|fps|mm|cm|ms|[kmg]?Hz|[kmg]?Pa|°[CF]?)"
     r"(?![a-z0-9_]))))?"
 )
 _SHEET_ERROR = re.compile(r"#(?:NULL!|REF!|DIV/0!|N/A\b|VALUE!|NAME\?|NUM!|CALC!|SPILL!)")
@@ -30,7 +35,8 @@ _TOKEN = re.compile(
     + r"|(?-i:\bUV(?:[0-9]+)?\b|\bUV(?=s\b))"
     + r"|(?a-i:\b(?:CSS|JSX|OBJ|UTF-(?:8|(?:16|32)(?:LE|BE)?))\b)"
     + r"|(?a-i:\b(?:SQL|MySQL|InnoDB|SSL)\b)"
-    + r"|(?-i:\b(?:Eye of GNOME|GNOME|Nautilus|MIME|libgtop|HTTPS?|ID|RSS|OK|JPEG|PNG)\b)"
+    + r"|(?-i:\b(?:Eye of GNOME|GNOME|Nautilus|MIME|libgtop|HTTPS?|URL|URI|ID|RSS|OK|JPEG|PNG)\b)"
+    + r"|(?-i:\b(?:[KMGT]i?B|[КМГТ]Б))" + _DENOMINATOR
     + r"|(?a:\[(?:mm|cm|[kmg]?Pa)\]|\b(?:[23]D|DXF|SVG|BIM|ASMT|CSV|ASCII)\b)"
     # A key chord takes precedence. Preserve uppercase axis and vector
     # labels in order without matching the English verb "shift" or pronoun I.
