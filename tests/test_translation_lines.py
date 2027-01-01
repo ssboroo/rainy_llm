@@ -5,6 +5,31 @@ from scripts.translation_lines import checked_translation, serve_lines
 
 
 class TranslationLines(unittest.TestCase):
+    def test_system_and_image_terms_survive_translation(self):
+        for label, other in (("HTTP", "HTTPS"), ("HTTPS", "HTTP"), ("ID", "IP"),
+                             ("RSS", "RAM"), ("libgtop", "libtop"), ("JPEG", "PNG"),
+                             ("PNG", "JPEG"), ("OK", "Cancel")):
+            with self.subTest(label=label):
+                source = "Check " + label
+                target = label + " шалгах"
+                self.assertEqual(checked_translation(source, target), target)
+                for bad in ("", other, label.swapcase(), label + " " + label, "A" + label):
+                    self.assertFalse(checked_translation(source, bad + " шалгах"))
+        self.assertTrue(checked_translation("Grid width", "Торны өргөн"))
+        self.assertFalse(checked_translation("JPEG to PNG", "PNG-ээс JPEG рүү"))
+        self.assertTrue(checked_translation("Save PNG (Ctrl+S)", "PNG хадгалах (Ctrl+S)"))
+
+    def test_image_viewer_title_is_one_name(self):
+        for title in ("Eye of Gnome", "Eye of GNOME"):
+            source = "Open " + title
+            same = title + " нээх"
+            self.assertEqual(checked_translation(source, same), same)
+            target = "Eye of GNOME-ийн цонх нээх"
+            self.assertEqual(checked_translation(source, target), target)
+            for bad in ("GNOME", "Eye", "Eye of KDE", "Eye of GNOME GNOME", ""):
+                self.assertFalse(checked_translation(source, bad + " нээх"))
+        self.assertTrue(checked_translation("A garden gnome", "Цэцэрлэгийн одой"))
+
     def test_desktop_names_and_mime(self):
         for source, label in (("GNOME settings", "GNOME"), ("Restart Nautilus", "Nautilus"),
                               ("Read MIME", "MIME"), ("Select mime type", "MIME")):

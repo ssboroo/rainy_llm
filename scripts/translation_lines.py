@@ -30,7 +30,7 @@ _TOKEN = re.compile(
     + r"|(?-i:\bUV(?:[0-9]+)?\b|\bUV(?=s\b))"
     + r"|(?a-i:\b(?:CSS|JSX|OBJ|UTF-(?:8|(?:16|32)(?:LE|BE)?))\b)"
     + r"|(?a-i:\b(?:SQL|MySQL|InnoDB|SSL)\b)"
-    + r"|(?a-i:\b(?:GNOME|Nautilus|MIME)\b)"
+    + r"|(?-i:\b(?:Eye of GNOME|GNOME|Nautilus|MIME|libgtop|HTTPS?|ID|RSS|OK|JPEG|PNG)\b)"
     + r"|(?a:\[(?:mm|cm|[kmg]?Pa)\]|\b(?:[23]D|DXF|SVG|BIM|ASMT|CSV|ASCII)\b)"
     # A key chord takes precedence. Preserve uppercase axis and vector
     # labels in order without matching the English verb "shift" or pronoun I.
@@ -88,7 +88,12 @@ def checked_translation(source, answer):
         return ""
     if Counter(_MESH_TYPE.findall(source)) != Counter(_MESH_TYPE.findall(answer)):
         return ""
-    before, after = list(_source_tokens(source)), _TOKEN.findall(answer)
+    # Compare the full product name, without changing the displayed text
+    # or interpreting the common noun "gnome" as a product.
+    def titles(text):
+        return re.sub(r"\bEye of Gnome\b", "Eye of GNOME", text)
+
+    before, after = list(_source_tokens(titles(source))), _TOKEN.findall(titles(answer))
     if Counter(before) != Counter(after):
         return ""
 
