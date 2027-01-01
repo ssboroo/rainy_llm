@@ -29,6 +29,7 @@ _TOKEN = re.compile(
     _SHORTCUT + "|" + _SHEET_ERROR.pattern
     + r"|(?-i:\bUV(?:[0-9]+)?\b|\bUV(?=s\b))"
     + r"|(?a-i:\b(?:CSS|JSX|OBJ|UTF-(?:8|(?:16|32)(?:LE|BE)?))\b)"
+    + r"|(?a-i:\b(?:SQL|MySQL|InnoDB|SSL)\b)"
     + r"|(?a:\[(?:mm|cm|[kmg]?Pa)\]|\b(?:[23]D|DXF|SVG|BIM|ASMT|CSV|ASCII)\b)"
     # A key chord takes precedence. Preserve uppercase axis and vector
     # labels in order without matching the English verb "shift" or pronoun I.

@@ -5,6 +5,19 @@ from scripts.translation_lines import checked_translation, serve_lines
 
 
 class TranslationLines(unittest.TestCase):
+    def test_database_and_connection_names(self):
+        for label in ("SSL", "SQL", "MySQL", "InnoDB"):
+            source = f"Check {label}"
+            target = f"{label}-ийн төлөвийг шалгах"
+            self.assertEqual(checked_translation(source, target), target)
+            for other in ("", label.lower(), "DB", label + " " + label):
+                self.assertFalse(checked_translation(source, target.replace(label, other)))
+        for bad in ("SQL ашиглах", "SSL ашиглах", "SSL болон SQL ашиглах"):
+            self.assertFalse(checked_translation("Use SQL and SSL", bad))
+        self.assertFalse(checked_translation("Check SQL", "MySQL шалгах"))
+        self.assertFalse(checked_translation("Check SSL", "SQL шалгах"))
+        self.assertFalse(checked_translation("Check SQL", "NoSQL шалгах"))
+
     def test_zero_based_argument_is_atomic(self):
         source = "Offset %0 by %1"
         good = "%0 утгыг %1 нэгжээр шилжүүлэх"
