@@ -25,6 +25,9 @@ Usage
 
   # Also re-validate the dataset files:
   python scripts/eval_rainydive_lens.py --gold --validate-data
+
+  # Rescore two saved reports under one schema, printing only aggregates:
+  python scripts/eval_rainydive_lens.py --compare-reports previous.json candidate.json
 """
 from __future__ import annotations
 
@@ -214,11 +217,58 @@ def gold_predictions(eval_rows: list) -> dict:
     return {r["id"]: (dumps(r["expected"]) if r["product"] == "rainydive" else r["reference"]) for r in eval_rows}
 
 
+def rescore_report(eval_rows, report):
+    """Match every saved input and target to the pinned suite before scoring."""
+    cases = _unique_keys((r["id"], r) for r in eval_rows)
+    if not cases or not isinstance(report, dict) or not isinstance(report.get("details"), list):
+        raise ValueError("Incomplete report")
+    predictions = {}
+    for item in report["details"]:
+        if not isinstance(item, dict):
+            raise ValueError("Invalid case")
+        key = item.get("id")
+        if not isinstance(key, str) or key not in cases or key in predictions:
+            raise ValueError("Unexpected or repeated case")
+        row = cases[key]
+        if (item.get("product") != row["product"]
+                or item.get("input") != row["messages"][1]["content"]
+                or not isinstance(item.get("prediction"), str)):
+            raise ValueError("Mismatched input or missing prediction")
+        if row["product"] == "rainydive":
+            # Keep JSON types distinct, including true vs 1.
+            if json.dumps(item.get("expected"), sort_keys=True) != json.dumps(row["expected"], sort_keys=True):
+                raise ValueError("Mismatched command")
+        elif (row["product"] != "rainylens" or item.get("reference") != row["reference"]
+              or item.get("required_tokens", []) != row.get("required_tokens", [])):
+            raise ValueError("Mismatched translation reference")
+        predictions[key] = item["prediction"]
+    if predictions.keys() != cases.keys():
+        raise ValueError("Missing cases")
+    # Historical reports may have checked only the outer JSON structure.
+    return score(eval_rows, predictions)
+
+
+def compare_reports(eval_rows, previous, candidate):
+    """Compare matched outputs without exposing prompts, replies or identifiers."""
+    old, new = (rescore_report(eval_rows, report) for report in (previous, candidate))
+    # Both score calls use eval_rows order, even when reports are shuffled.
+    pairs = list(zip(old["details"], new["details"]))
+    changes = {}
+    for metric in ("json_valid", "strict_command_ok", "format_ok", "chrf"):
+        values = [(a[metric], b[metric]) for a, b in pairs if metric in a]
+        changes[metric] = dict(higher=sum(b > a for a, b in values),
+                               lower=sum(b < a for a, b in values),
+                               equal=sum(b == a for a, b in values))
+    return dict(previous=old["metrics"], candidate=new["metrics"], changes=changes)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--eval", type=Path, default=EVAL_PATH)
-    ap.add_argument("--predictions", type=Path)
-    ap.add_argument("--gold", action="store_true", help="score gold answers as a scorer self-test")
+    mode = ap.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--predictions", type=Path)
+    mode.add_argument("--gold", action="store_true", help="score gold answers as a scorer self-test")
+    mode.add_argument("--compare-reports", nargs=2, type=Path, metavar=("PREVIOUS", "CANDIDATE"))
     ap.add_argument("--out", type=Path, help="write full results JSON here")
     ap.add_argument("--validate-data", action="store_true")
     args = ap.parse_args()
@@ -233,13 +283,22 @@ def main() -> int:
             print(json.dumps(rep["errors"], ensure_ascii=False, indent=2))
             return 1
 
+    if args.compare_reports:
+        if args.out:
+            ap.error("Report comparison only prints aggregate results")
+        try:
+            reports = [json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique_keys)
+                       for path in args.compare_reports]
+            summary = compare_reports(eval_rows, *reports)
+        except (OSError, ValueError, KeyError, TypeError, RecursionError):
+            ap.error("Invalid reports or different evaluation cases")
+        print(json.dumps(summary, sort_keys=True))
+        return 0
     if args.gold:
         preds = gold_predictions(eval_rows)
-    elif args.predictions:
+    else:
         translation_ids = {r["id"] for r in eval_rows if r["product"] == "rainylens"}
         preds = load_predictions(args.predictions, translation_ids=translation_ids)
-    else:
-        ap.error("pass --predictions FILE or --gold")
 
     result = score(eval_rows, preds)
     for k, v in result["metrics"].items():

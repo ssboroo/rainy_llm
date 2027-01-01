@@ -3,7 +3,47 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.eval_rainydive_lens import load_predictions, score
+from scripts.eval_rainydive_lens import compare_reports, load_predictions, score
+
+
+class PairedReports(unittest.TestCase):
+    def setUp(self):
+        self.rows = [
+            dict(id="first", product="rainydive", messages=[{}, {"content": "sample command"}],
+                 expected=dict(action="undo", params={})),
+            dict(id="second", product="rainylens", messages=[{}, {"content": "Show %s"}],
+                 reference="%s харуулах", required_tokens=["%s"]),
+        ]
+        self.old = score(self.rows, {"first": json.dumps(self.rows[0]["expected"]),
+                                     "second": "Харах"})
+        self.new = score(self.rows, {"first": json.dumps(self.rows[0]["expected"]),
+                                     "second": "%s харуулах"})
+
+    def test_recompute_instead_of_trusting_stale_flags(self):
+        # Keep the previous success flags but append an unsupported action.
+        self.new["details"][0]["prediction"] = json.dumps(
+            {"steps": [self.rows[0]["expected"], {"action": "unsupported", "params": {}}]})
+        self.new["details"].reverse()
+        result = compare_reports(self.rows, self.old, self.new)
+        self.assertEqual(result["previous"]["RAINY_DIVE_JSON_VALID"], 1)
+        self.assertEqual(result["candidate"]["RAINY_DIVE_JSON_VALID"], 0)
+        for key in ("strict_command_ok", "json_valid"):
+            self.assertEqual(result["changes"][key], dict(lower=1, higher=0, equal=0))
+        for key in ("format_ok", "chrf"):
+            self.assertEqual(result["changes"][key], dict(lower=0, higher=1, equal=0))
+        for text in ("sample command", "Show", "харуулах", "unsupported", "first"):
+            self.assertNotIn(text, str(result))
+
+    def test_reject_incomplete_or_changed_pairs(self):
+        a, b = self.new["details"]
+        for details in ([a], [a, a], [a, b, b], [dict(a, input="other"), b],
+                        [dict(a, expected={}), b], [dict(a, id="unknown"), b],
+                        [a, dict(b, reference="other")], [a, dict(b, required_tokens=[])],
+                        [a, dict(b, prediction=None)], [a, dict(b, product="rainydive")]):
+            with self.subTest(details=details), self.assertRaises(ValueError):
+                compare_reports(self.rows, self.old, {"details": details})
+        with self.assertRaises(ValueError):
+            compare_reports(self.rows + self.rows, self.old, self.new)
 
 
 class CommandScoring(unittest.TestCase):
