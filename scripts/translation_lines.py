@@ -13,7 +13,7 @@ _SHORTCUT = (
 # Match a unit with its value so that swapping two units cannot preserve
 # the token counts. Keep the original spelling, case and spacing.
 _VALUE = (
-    r"(?:\{[A-Za-z0-9_.:-]+\}|%(?:\d+\$)?[-+#]*\d*(?:\.\d+)?[diufgesxX]"
+    r"(?:\{[A-Za-z0-9_.:-]+\}|%(?:\d+\$)?[-+#]*\d*(?:\.\d+)?[diufgesxXv]"
     r"|[+−-]?\d+(?:[.,:/]\d+)*)"
     r"(?:[ \u00a0]*(?:(?:кг|км|(?a:kg|km))(?!\w)"
     r"|(?a:(?:(?:[kmgt]i?)?B|px|pt|dpi|ppi|fps|mm|cm|ms|[kmg]?Hz|[kmg]?Pa|°[CF]?)"
@@ -34,7 +34,7 @@ _TOKEN = re.compile(
     + r"|(?a-i:\b(?:[XYZ]|I,J,K|I,K|SHIFT)\b)"
     + r"|(?-i:\bB-)(?=spline\b|сплайн[а-яёөү]*\b)"
     + r"|(?-i:\b(?:u/v|[uv]))(?=(?:-|\s+)(?:directions?|чиглэл(?:үүд)?)\b)"
-    + r"|\((?:=|GROUP BY|ORDER BY)\)"
+    + r"|\((?:=|GROUP BY|ORDER BY|ZIP|TAR\.GZ)\)"
     + "|" + _VALUE
     + r"|(?a:\b(?:F(?:[1-9]|1[0-9]|2[0-4])|Esc|Enter|Del)\b)"
     # Match Qt numerus and numbered arguments after printf, before bare %.

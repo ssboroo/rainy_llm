@@ -5,6 +5,26 @@ from scripts.translation_lines import checked_translation, serve_lines
 
 
 class TranslationLines(unittest.TestCase):
+    def test_go_value_placeholder_preserves_verb_flags_and_position(self):
+        for fmt in ("%v", "%+v", "%#v", "%08.2v"):
+            source = f"Read %s: {fmt}"
+            good = f"%s унших: {fmt}"
+            self.assertEqual(checked_translation(source, good), good)
+            for replacement in ("%", "%w", "%V", "%d", "", fmt + fmt):
+                self.assertEqual(checked_translation(source, f"%s унших: {replacement}"), "")
+            self.assertEqual(checked_translation(source, f"{fmt} унших: %s"), "")
+        self.assertEqual(checked_translation("Read %+v", "Унших %v"), "")
+
+    def test_archive_labels_are_atomic(self):
+        source = "Select (ZIP) or (TAR.GZ)"
+        good = "(ZIP) эсвэл (TAR.GZ) сонгох"
+        self.assertEqual(checked_translation(source, good), good)
+        for bad in ("(RAR) эсвэл (TAR.GZ)", "(ZIP) эсвэл (ABC.GZ)",
+                    "(TAR.GZ) эсвэл (ZIP)", "(ZIP) эсвэл TAR.GZ",
+                    "(zip) эсвэл (TAR.GZ)", "(ZIP) эсвэл (ZIP) (TAR.GZ)"):
+            self.assertEqual(checked_translation(source, bad), "")
+        self.assertEqual(checked_translation("Zip the folder", "Хавтас шахах"), "Хавтас шахах")
+
     def test_uv_channel_is_not_just_a_number(self):
         for src, good, bad in (
             ("Select UV", "UV-г сонгох", "Сонгох"),
