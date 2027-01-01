@@ -28,7 +28,7 @@ _TOKEN = re.compile(
     + r"|(?a-i:\b(?:[XYZ]|I,J,K|I,K|SHIFT)\b)"
     + r"|(?-i:\bB-)(?=spline\b|сплайн[а-яёөү]*\b)"
     + r"|(?-i:\b(?:u/v|[uv]))(?=(?:-|\s+)(?:directions?|чиглэл(?:үүд)?)\b)"
-    + r"|\(=\)"
+    + r"|\((?:=|GROUP BY|ORDER BY)\)"
     + "|" + _VALUE
     + r"|(?a:\b(?:F(?:[1-9]|1[0-9]|2[0-4])|Esc|Enter|Del)\b)"
     # Match Qt numerus and numbered arguments after printf, before bare %.
@@ -84,7 +84,7 @@ def checked_translation(source, answer):
         return [t for t in seq if t[0] in "+−-" or t[0].isdigit() or (t.startswith("%") and "$" not in t)]
 
     def labels(seq):
-        return [t for t in seq if t[0].isalpha() or t.startswith(("#", "[", "*.", ".", "(=)"))]
+        return [t for t in seq if t[0].isalpha() or t.startswith(("#", "[", "*.", ".", "("))]
 
     if positional(before) != positional(after) or labels(before) != labels(after):
         return ""

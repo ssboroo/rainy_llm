@@ -5,6 +5,16 @@ from scripts.translation_lines import checked_translation, serve_lines
 
 
 class TranslationLines(unittest.TestCase):
+    def test_parenthesized_sql_clause(self):
+        source = "Group (GROUP BY)"
+        good = "Бүлэг (GROUP BY)"
+        self.assertEqual(checked_translation(source, good), good)
+        for bad in ("Бүлэг", "Бүлэг (ORDER BY)", "Бүлэг GROUP BY",
+                    "Бүлэг (GROUP BY) (GROUP BY)", "Бүлэг (Group By)"):
+            self.assertEqual(checked_translation(source, bad), "")
+        self.assertEqual(checked_translation("Group by type", "Төрлөөр бүлэглэх"),
+                         "Төрлөөр бүлэглэх")
+
     def test_coordinate_and_encoding_labels(self):
         for source, ok, wrong in [
             ("Save ASCII", "ASCII хадгалах", "хадгалах"),
