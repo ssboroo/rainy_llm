@@ -15,7 +15,11 @@ CUE_RANGE = re.compile(
 )
 
 
+# Preserve case and distinguish rates from storage sizes.
+TRANSFER_RATE = r"(?:[kKMGT]i?[bB]/s|[kKMGT][bB]ps|[bB]/s|bps)"
+
 FIELDS = re.compile(
+    rf"{TRANSFER_RATE}\b|"
     r"#(?:[a-fA-F0-9]{3,4}|[a-fA-F0-9]{6}|[a-fA-F0-9]{8})(?![a-zA-Z0-9_])"
     r"|(?<!\d)\d+(?:\.\d+){2,}(?!\d)"
     r"|(?<!\d)(?:\d{4}-\d{2}-\d{2}|\d{1,2}:\d{2}(?::\d{2})?(?:[.,]\d{3})?)(?!\d)"
@@ -33,7 +37,7 @@ FIELDS = re.compile(
 MEASURES = re.compile(
     r"(\$\{\w+\}|\{\{\w+\}\}|\{\w*(?:![rsa])?(?::[^{}\n]*)?\}"
     r"|%(?:\d+\$|\(\w+\))?\d*(?:\.\d+)?[sdf]|(?:(?<![A-Za-z0-9])[+−-])?\d+(?:\.\d+)?)\s*"
-    r"((?<!\s)%%?(?![a-zA-Z0-9.(%])|(?:KiB|MiB|GiB|TiB|TB|MB|GB|KB|DPI|mm|ms|kHz|Hz|MHz|fps|dBFS|dB|LUFS|kg|mg|km|cm|g|m)\b)"
+    rf"({TRANSFER_RATE}\b|(?<!\s)%%?(?![a-zA-Z0-9.(%])|(?:KiB|MiB|GiB|TiB|TB|MB|GB|KB|DPI|mm|ms|kHz|Hz|MHz|fps|dBFS|dB|LUFS|kg|mg|km|cm|g|m)\b)"
 )
 
 
