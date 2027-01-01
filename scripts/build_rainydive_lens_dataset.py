@@ -31,6 +31,7 @@ import random
 import re
 import sys
 import unicodedata
+from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -160,19 +161,25 @@ TOKEN_RE = re.compile(
 LATIN_OK = {"OK", "AirDrop", "#N/A"}
 
 
+def iter_protected_tokens(text: str):
+    for match in TOKEN_RE.finditer(text):
+        token = match.group(0)
+        yield token.rstrip(".,") if "+" in token else token
+
+
 def protected_tokens(text: str) -> list:
-    toks = []
-    for m in TOKEN_RE.finditer(text):
-        t = m.group(0)
-        if "+" in t:
-            t = t.rstrip(".,")
-        if t and t not in toks:
-            toks.append(t)
-    return toks
+    return list(dict.fromkeys(iter_protected_tokens(text)))
 
 
 def missing_tokens(source: str, output: str) -> list:
-    return [t for t in protected_tokens(source) if t not in output]
+    available = Counter(iter_protected_tokens(output))
+    missing = []
+    for token in iter_protected_tokens(source):
+        if available[token]:
+            available[token] -= 1
+        else:
+            missing.append(token)
+    return missing
 
 
 def normalize(text: str) -> str:
