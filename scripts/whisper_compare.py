@@ -20,7 +20,7 @@ import unicodedata
 import wave
 
 from .whisper_audit import split_counts
-from .whisper_stdio import RATE, load
+from .whisper_stdio import RATE, has_variation, load
 
 
 def normalize(text):
@@ -47,6 +47,11 @@ def load_cases(root, rows, count):
             pcm = stream.readframes(frames + 1)
             if len(pcm) != frames * 2:
                 raise ValueError("Incomplete WAV")
+        # The decoder returns immediately on stuck audio. Counting it as
+        # speech would distort both error rates and timing. Compare whole
+        # samples for equality only, independent of host byte order.
+        if not has_variation(memoryview(pcm).cast("h")):
+            raise ValueError("Constant PCM in evaluation set")
         digest = hashlib.sha256(pcm).hexdigest()
         if not reference or digest != row["pcm_sha256"] or digest in seen:
             raise ValueError("Missing reference, audio mismatch or duplicate")

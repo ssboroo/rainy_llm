@@ -40,6 +40,27 @@ class Comparison(unittest.TestCase):
             serve(io.BytesIO(struct.pack("<I", n)), io.BytesIO(), decode)
         decode.assert_called_once()
 
+    def test_constant_audio_invalidates_entire_comparison(self):
+        valid = self.clip(16000)
+        for level in (0, 1, -1, 1234, -32768, 32767):
+            pcm = struct.pack("<h", level) * 16000
+            with wave.open(str(self.root / "flat.wav"), "wb") as stream:
+                stream.setparams((1, 2, 16000, 0, "NONE", ""))
+                stream.writeframes(pcm)
+            row = dict(file="flat.wav", pcm_sha256=hashlib.sha256(pcm).hexdigest(),
+                       reference="Тест")
+            with self.subTest(level=level), self.assertRaises(ValueError):
+                load_cases(self.root, [valid, row], 2)
+
+    def test_quiet_changing_samples_do_not_trigger_flat_check(self):
+        pcm = struct.pack("<hh", 0, 1) * 8000
+        with wave.open(str(self.root / "quiet.wav"), "wb") as stream:
+            stream.setparams((1, 2, 16000, 0, "NONE", ""))
+            stream.writeframes(pcm)
+        row = dict(file="quiet.wav", pcm_sha256=hashlib.sha256(pcm).hexdigest(),
+                   reference="Тест")
+        self.assertEqual(load_cases(self.root, [row], 1), ((pcm, "Тест"),))
+
     def test_corpus_weighted_and_normalized(self):
         rows = [self.clip(16000), self.clip(32000, "b.wav")]
         rows[1]["reference"] = "ё"
