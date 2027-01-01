@@ -1,10 +1,13 @@
 """Offline paired CPU evaluation of whole WAVs, separate from command input.
 
-python -m scripts.whisper_compare BASE PREVIOUS CANDIDATE MANIFEST --count N
+python -m scripts.whisper_compare BASE PREVIOUS CANDIDATE MANIFEST --count N \
+    --previous-train DIR --previous-count P --candidate-train DIR --candidate-count C
 
 Use a reviewed, held-out JSONL manifest beside the clips. Each row supplies
-file (basename), pcm_sha256 (raw little-endian PCM16) and reference. Verify
-training split separation independently. Only aggregate metrics are printed.
+file (basename), pcm_sha256 (raw little-endian PCM16) and reference. Supply
+complete, independently verified training snapshots as dedicated directories
+of mono 16 kHz PCM16 WAVs. Use the same directory twice for identical splits.
+This checks exact PCM matches only. Only aggregate metrics are printed.
 """
 import argparse
 import gc
@@ -16,6 +19,7 @@ import time
 import unicodedata
 import wave
 
+from .whisper_audit import split_counts
 from .whisper_stdio import RATE, load
 
 
@@ -84,20 +88,43 @@ def benchmark(cases, decode):
                 cer_percent=round(100 * char_errors / chars, 4))
 
 
-def main():
+def verify_separation(cases, directory, count):
+    """Compare the actual frozen inputs with one adapter's training split."""
+    train = split_counts(directory)
+    if sum(train.values()) != count:
+        raise ValueError("Unexpected training count")
+    if any(hashlib.sha256(pcm).digest() in train for pcm, _ in cases):
+        raise ValueError("Evaluation audio found in training split")
+    return dict(train_files=count, train_duplicates=count - len(train),
+                shared_unique_pcm=0)
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("base", "previous", "candidate", "manifest"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--count", required=True, type=int)
-    args = parser.parse_args()
+    labels = ("previous", "candidate")
+    for label in labels:
+        parser.add_argument(f"--{label}-train", required=True, type=Path)
+        parser.add_argument(f"--{label}-count", required=True, type=int)
+    args = parser.parse_args(argv)
     if args.previous.samefile(args.candidate):
         parser.error("Expected distinct adapters")
     with args.manifest.open(encoding="utf-8") as source:
         cases = load_cases(args.manifest.parent, (json.loads(line) for line in source), args.count)
+    audits = {}
+    for label in labels:
+        try:
+            audits[label] = verify_separation(
+                cases, getattr(args, label + "_train"), getattr(args, label + "_count"))
+        except (OSError, EOFError, ValueError, wave.Error, struct.error):
+            parser.error(f"Invalid {label} training snapshot or evaluation overlap")
     results = {}
-    for label in ("previous", "candidate"):
+    for label in labels:
         decode = load(args.base, getattr(args, label))
         results[label] = benchmark(cases, decode)
+        results[label]["pcm_audit"] = audits[label]
         del decode
         gc.collect()
     print(json.dumps(results))

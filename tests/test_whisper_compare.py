@@ -1,13 +1,15 @@
 import hashlib
 import io
+import json
 import struct
 import tempfile
 import unittest
 import wave
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
-from scripts.whisper_compare import benchmark, load_cases
+from scripts.whisper_compare import benchmark, load_cases, main
 from scripts.whisper_stdio import serve
 
 
@@ -46,6 +48,50 @@ class Comparison(unittest.TestCase):
         self.assertAlmostEqual(result["wer_percent"], 33.3333)
         self.assertEqual(result["cer_percent"], 37.5)
         self.assertEqual(benchmark(cases, lambda x: "")["wer_percent"], 100)
+
+    def comparison_args(self):
+        for name in ("old", "new", "first", "second"):
+            (self.root / name).mkdir()
+        manifest = self.root / "cases.jsonl"
+        manifest.write_text(json.dumps(self.clip(16000)), encoding="utf-8")
+        self.clip(8000, "first/one.wav")
+        self.clip(9000, "second/two.wav")
+        return [str(self.root), str(self.root / "old"), str(self.root / "new"),
+                str(manifest), "--count", "1",
+                "--previous-train", str(self.root / "first"), "--previous-count", "1",
+                "--candidate-train", str(self.root / "second"), "--candidate-count", "1"]
+
+    @patch("scripts.whisper_compare.load")
+    def test_both_splits_checked_before_loading_either_adapter(self, load):
+        args = self.comparison_args()
+        for split in ("first", "second"):
+            path, = (self.root / split).iterdir()
+            original = path.read_bytes()
+            path.write_bytes((self.root / "a.wav").read_bytes())
+            with self.subTest(split=split), redirect_stderr(io.StringIO()) as err, \
+                    redirect_stdout(io.StringIO()) as out, self.assertRaises(SystemExit):
+                main(args)
+            self.assertEqual(out.getvalue(), "")
+            self.assertNotIn(str(self.root), err.getvalue())
+            path.write_bytes(original)
+        for bad in (args[:-4], args[:-1] + ["2"]):
+            with redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                main(bad)
+        load.assert_not_called()
+
+    @patch("scripts.whisper_compare.load")
+    def test_verified_splits_print_only_aggregates(self, load):
+        args = self.comparison_args()
+        load.return_value = lambda audio: "Хоёр үг"
+        with redirect_stdout(io.StringIO()) as out:
+            main(args)
+        self.assertEqual(load.call_count, 2)
+        self.assertNotIn(str(self.root), out.getvalue())
+        for label in ("previous", "candidate"):
+            result = json.loads(out.getvalue())[label]
+            self.assertEqual(result["pcm_audit"], dict(
+                train_files=1, train_duplicates=0, shared_unique_pcm=0))
+            self.assertEqual(result["wer_percent"], 0)
 
     def test_reject_mismatched_duplicate_or_truncated_inputs(self):
         row = self.clip(16000)
