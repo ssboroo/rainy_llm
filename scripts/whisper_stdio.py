@@ -63,11 +63,22 @@ def check_frontend(extractor, config):
 
 
 def check_prompt(tokenizer, generation):
+    """Check the full multilingual transcription prefix before serving audio."""
     language = (getattr(generation, "lang_to_id", None) or {}).get("<|mn|>")
     task = (getattr(generation, "task_to_id", None) or {}).get("transcribe")
-    for token, value in (("<|mn|>", language), ("<|transcribe|>", task)):
-        if value is None or tokenizer.convert_tokens_to_ids(token) != value:
+    prefix = (
+        ("<|startoftranscript|>", getattr(generation, "decoder_start_token_id", None)),
+        ("<|mn|>", language),
+        ("<|transcribe|>", task),
+        ("<|notimestamps|>", getattr(generation, "no_timestamps_token_id", None)),
+    )
+    seen = set()
+    for token, value in prefix:
+        actual = tokenizer.convert_tokens_to_ids(token)
+        if (type(value) is not int or value < 0 or value in seen
+                or type(actual) is not int or actual != value):
             raise ValueError("Incompatible transcription prompt")
+        seen.add(value)
 
 
 def load(base, adapter):

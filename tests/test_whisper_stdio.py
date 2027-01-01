@@ -29,13 +29,29 @@ class Protocol(unittest.TestCase):
         decode.assert_called_once_with([0., 1 / 32768])
 
     def test_prompt_matches_tokenizer(self):
-        tokens = {"<|mn|>": 12, "<|transcribe|>": 27}
+        tokens = {"<|startoftranscript|>": 11, "<|mn|>": 12,
+                  "<|transcribe|>": 27, "<|notimestamps|>": 42}
         tokenizer = SimpleNamespace(convert_tokens_to_ids=tokens.get)
-        config = SimpleNamespace(lang_to_id={"<|mn|>": 12}, task_to_id={"transcribe": 27})
+        config = SimpleNamespace(lang_to_id={"<|mn|>": 12}, task_to_id={"transcribe": 27},
+                                 decoder_start_token_id=11, no_timestamps_token_id=42)
         check_prompt(tokenizer, config)
-        for mismatch in (SimpleNamespace(), SimpleNamespace(lang_to_id=config.lang_to_id),
-                         SimpleNamespace(lang_to_id={"<|mn|>": 13}, task_to_id=config.task_to_id)):
-            with self.assertRaises(ValueError):
+        for field in vars(config):
+            with self.subTest(missing=field), self.assertRaises(ValueError):
+                check_prompt(tokenizer, SimpleNamespace(**{
+                    k: v for k, v in vars(config).items() if k != field}))
+        for token in tokens:
+            wrong = {**tokens, token: tokens[token] + 1}
+            with self.subTest(token=token), self.assertRaises(ValueError):
+                check_prompt(SimpleNamespace(convert_tokens_to_ids=wrong.get), config)
+
+    def test_reject_colliding_or_invalid_prompt_ids(self):
+        for bad in (2, -1, True, 4.0, None):
+            tokens = {"<|startoftranscript|>": 1, "<|mn|>": 2,
+                      "<|transcribe|>": 3, "<|notimestamps|>": bad}
+            tokenizer = SimpleNamespace(convert_tokens_to_ids=tokens.get)
+            mismatch = SimpleNamespace(lang_to_id={"<|mn|>": 2}, task_to_id={"transcribe": 3},
+                                       decoder_start_token_id=1, no_timestamps_token_id=bad)
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
                 check_prompt(tokenizer, mismatch)
 
     def test_two_requests_with_fragmented_reads(self):

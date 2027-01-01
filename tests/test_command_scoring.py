@@ -7,6 +7,12 @@ from scripts.eval_rainydive_lens import compare_reports, load_predictions, score
 
 
 class PairedReports(unittest.TestCase):
+    def test_format_diagnostic_checks_uncleaned_output(self):
+        for reply in ("<think>тест</think>%s харуулах", "```%s харуулах```"):
+            result = score(self.rows[1:], {"second": reply})
+            self.assertEqual(result["metrics"]["RAINY_LENS_TRANSLATION"], 1)
+            self.assertEqual(result["diagnostics"]["format_failures"], 1)
+
     def setUp(self):
         self.rows = [
             dict(id="first", product="rainydive", messages=[{}, {"content": "sample command"}],

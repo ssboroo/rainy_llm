@@ -5,6 +5,18 @@ from scripts.translation_lines import checked_translation, serve_lines
 
 
 class TranslationLines(unittest.TestCase):
+    def test_model_wrappers_never_reach_the_translation_stream(self):
+        bad = ["<think>тайлбар</think>Хадгалах", "</think>Хадгалах",
+               "<THINK>Хадгалах", "Хадгалах<|im_end|>", "<|im_start|>assistant Хадгалах",
+               "```Хадгалах```", "Хадгалах```", "Хадгалах<|endoftext|>"]
+        replies = iter(bad + ["Хадгалах"])
+        out = io.StringIO()
+        serve_lines(io.StringIO("Save\n" * (len(bad) + 1)), out, lambda _: next(replies),
+                    input_bytes=32, output_bytes=256)
+        self.assertEqual(out.getvalue(), "\n" * len(bad) + "Хадгалах\n")
+        self.assertEqual(checked_translation("Use < or >", "< эсвэл > ашиглах"),
+                         "< эсвэл > ашиглах")
+
     def test_system_and_image_terms_survive_translation(self):
         for label, other in (("HTTP", "HTTPS"), ("HTTPS", "HTTP"), ("ID", "IP"),
                              ("RSS", "RAM"), ("libgtop", "libtop"), ("JPEG", "PNG"),

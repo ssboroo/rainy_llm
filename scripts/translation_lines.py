@@ -47,6 +47,7 @@ _TOKEN = re.compile(
 )
 _KEY_PREFIX = re.compile(r"\b(?:press|hit|tap|hold)\s+(?:the\s+)?$", re.I)
 _KEY_SEQUENCE = re.compile(r"(?:,|\bthen|\bor|\band)\s*$", re.I)
+_MODEL_MARKER = re.compile(r"<\s*/?\s*think\b|<\||\|>|```", re.I)
 
 
 def _source_tokens(text):
@@ -80,6 +81,10 @@ def single_line(text):
 def checked_translation(source, answer):
     """Return an empty reply on format errors. This does not assess meaning."""
     if not single_line(source) or not single_line(answer):
+        return ""
+    # Never display reasoning, chat delimiters or fenced output. Stripping
+    # them could silently accept a partial response.
+    if _MODEL_MARKER.search(answer):
         return ""
     # A cell containing only an error code needs no translated prose.
     if _SHEET_ERROR.fullmatch(source):
