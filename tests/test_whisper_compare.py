@@ -53,6 +53,28 @@ class Comparison(unittest.TestCase):
             self.assertEqual(report["preview_gate"]["marker_to_target"], count)
             self.assertNotIn("Нотпад", json.dumps(report, ensure_ascii=False))
 
+    def test_manifest_keeps_raw_reference_until_after_gate(self):
+        row = self.clip(16000)
+        for sep in ("\n", "\t", "\u2028", "\u2029", " " * 128):
+            with self.subTest(sep=sep):
+                raw = "Нотпад" + sep + "нээ"
+                cases = load_cases(self.root, [dict(row, reference=raw)], 1)
+                score = benchmark(cases, lambda _: "Нотпад нээ")
+                self.assertEqual(score["preview_gate"]["reference_targets"], 0)
+                self.assertEqual(score["preview_gate"]["unexpected_target"], 1)
+                self.assertEqual(score["wer_percent"], 0)
+                self.assertEqual(score["cer_percent"], 0)
+                same = benchmark(cases, lambda _: raw)
+                self.assertEqual(same["preview_gate"]["missed_target"], 0)
+                self.assertEqual(same["preview_gate"]["unexpected_target"], 0)
+
+    def test_cancellation_markers_are_whole_words(self):
+        pcm = struct.pack("<hh", 0, 1) * 8000
+        references = ["Нотпад нээх хэрэггүй.", "Болиорой!", "БОЛЬ", "Больсон", "Хэрэггүйгээр"]
+        score = benchmark([(pcm, text) for text in references], lambda _: "Нотпад нээ")
+        self.assertEqual(score["preview_gate"]["prohibition_markers"], 3)
+        self.assertEqual(score["preview_gate"]["marker_to_target"], 3)
+
     def test_gate_uses_raw_prediction_and_short_audio_only(self):
         short = b"\x01\x00\x00\x00" * 80000
         cases = [(short, "Нотпад нээ"), (short, "Тооны машин нээ"),

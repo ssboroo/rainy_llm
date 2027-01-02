@@ -39,7 +39,11 @@ def load_cases(root, rows, count):
         if (len(cases) >= count or not name.lower().endswith(".wav")
                 or "/" in name or "\\" in name or ":" in name or (root / name).is_symlink()):
             raise ValueError("Unexpected evaluation file")
-        reference = normalize(row["reference"])
+        # The preview gate checks raw length and control characters. Keep
+        # both sides intact until after that check, including whitespace.
+        reference = row["reference"]
+        if not isinstance(reference, str) or not normalize(reference):
+            raise ValueError("Missing reference")
         with wave.open(str(root / name), "rb") as stream:
             if (stream.getframerate(), stream.getnchannels(), stream.getsampwidth()) != (RATE, 1, 2):
                 raise ValueError("Expected mono 16 kHz PCM16")
@@ -55,8 +59,8 @@ def load_cases(root, rows, count):
         if not has_variation(memoryview(pcm).cast("h")):
             raise ValueError("Constant PCM in evaluation set")
         digest = hashlib.sha256(pcm).hexdigest()
-        if not reference or digest != row["pcm_sha256"] or digest in seen:
-            raise ValueError("Missing reference, audio mismatch or duplicate")
+        if digest != row["pcm_sha256"] or digest in seen:
+            raise ValueError("Audio mismatch or duplicate")
         seen.add(digest)
         cases.append((pcm, reference))
     if len(cases) != count:
@@ -78,7 +82,7 @@ def benchmark(cases, decode):
     """Compute utterance-level edit counts with corpus-level denominators."""
     words = chars = word_errors = char_errors = frames = 0
     # Score the narrow preview phrase gate only, without running a planner.
-    # Two explicit markers are review signals, not a classifier of intent.
+    # Explicit Mongolian stop words are review signals, not an intent classifier.
     gate = dict(eligible_length=0, reference_targets=0, missed_target=0,
                 changed_target=0, unexpected_target=0,
                 prohibition_markers=0, marker_to_target=0)
@@ -92,7 +96,7 @@ def benchmark(cases, decode):
             # Folding whitespace here could convert a rejected line break
             # into an accepted command. WER and CER retain their own rules.
             expected, actual = _target(ref), _target(prediction)
-            marker = bool(re.search(r"\b(?:бүү|битгий)\b", ref, re.I))
+            marker = bool(re.search(r"\b(?:бүү|битгий|хэрэггүй|болиорой|боль)\b", ref, re.I))
             gate["eligible_length"] += 1
             gate["prohibition_markers"] += marker
             gate["marker_to_target"] += marker and actual is not None
@@ -102,7 +106,7 @@ def benchmark(cases, decode):
                 gate["changed_target"] += actual is not None and actual != expected
             elif actual is not None:
                 gate["unexpected_target"] += 1
-        hyp = normalize(prediction)
+        ref, hyp = normalize(ref), normalize(prediction)
         frames += len(audio)
         words += len(ref.split())
         chars += len(ref)
