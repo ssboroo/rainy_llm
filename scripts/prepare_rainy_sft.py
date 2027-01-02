@@ -110,13 +110,16 @@ LOOKUP_FIELD = re.compile(
 )
 
 
-REPO_LABEL = re.compile(r"\b(?:Git|Gitea)\b|'(?:Home|_Sidebar|_Footer)'")
+APP_LABEL = re.compile(r"\b(?:Git|Gitea|Kanboard)\b|'(?:Home|_Sidebar|_Footer)'")
 
 
 def same_fields(source, translation):
+    # Match the runtime's narrow Task Id alias without altering field names.
+    source = re.sub(r"\bTask Id\b", "Task ID", source)
+    translation = re.sub(r"\bTask Id\b", "Task ID", translation)
     translation = re.sub(r"\bМБ\b", "MB", translation)
     return (Counter(FIELDS.findall(source)) == Counter(FIELDS.findall(translation))
-            and Counter(REPO_LABEL.findall(source)) == Counter(REPO_LABEL.findall(translation))
+            and Counter(APP_LABEL.findall(source)) == Counter(APP_LABEL.findall(translation))
             and Counter(LOOKUP_FIELD.findall(source)) == Counter(LOOKUP_FIELD.findall(translation))
             and Counter(CELL_REF.findall(source)) == Counter(CELL_REF.findall(translation))
             and Counter(MAILBOX.findall(source)) == Counter(MAILBOX.findall(translation))
