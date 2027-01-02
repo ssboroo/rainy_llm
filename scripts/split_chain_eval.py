@@ -39,6 +39,17 @@ def split_by_actions(training, novel):
     return unseen, changed
 
 
+def unique_sequences(cases):
+    """Keep the first case per action sequence and retain variants for diagnostics."""
+    seen = set()
+    unique, variants = [], []
+    for case in cases:
+        key = tuple(step["action"] for step in case["expected"]["steps"])
+        (variants if key in seen else unique).append(case)
+        seen.add(key)
+    return unique, variants
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--train", type=Path, required=True)
@@ -46,7 +57,11 @@ def main():
     parser.add_argument("cases", nargs="+", type=Path)
     parser.add_argument("--by-actions", action="store_true",
                         help="Split novel plans into unseen sequences and changed parameters")
+    parser.add_argument("--unique-actions", action="store_true",
+                        help="Keep one unseen case per sequence and export repeats separately")
     args = parser.parse_args()
+    if args.unique_actions and not args.by_actions:
+        parser.error("--unique-actions requires --by-actions")
     training = read_jsonl(args.train)
     cases = [r for path in args.cases for r in read_jsonl(path)]
     if not any(r["product"] == "rainydive" for r in training) or not cases:
@@ -57,6 +72,9 @@ def main():
     if args.by_actions:
         groups["unseen_actions"], groups["changed_params"] = split_by_actions(
             training, groups.pop("novel"))
+    if args.unique_actions:
+        groups["unseen_actions"], groups["repeated_actions"] = unique_sequences(
+            groups["unseen_actions"])
     for name, rows in groups.items():
         with (args.out / (name + ".jsonl")).open("x", encoding="utf-8") as stream:
             for row in rows:
