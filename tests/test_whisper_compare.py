@@ -40,6 +40,36 @@ class Comparison(unittest.TestCase):
             serve(io.BytesIO(struct.pack("<I", n)), io.BytesIO(), decode)
         decode.assert_called_once()
 
+    def test_equal_edit_rates_can_hide_a_new_preview_target(self):
+        row = dict(self.clip(16000), reference="Нотпад бүү нээ")
+        cases = load_cases(self.root, [row], 1)
+        opened = benchmark(cases, lambda _: "Нотпад нээ")
+        blocked = benchmark(cases, lambda _: "Нотпад бүү")
+        for metric in ("wer_percent", "cer_percent"):
+            self.assertEqual(opened[metric], blocked[metric])
+        for report, count in ((opened, 1), (blocked, 0)):
+            self.assertEqual(report["preview_gate"]["unexpected_target"], count)
+            self.assertEqual(report["preview_gate"]["prohibition_markers"], 1)
+            self.assertEqual(report["preview_gate"]["marker_to_target"], count)
+            self.assertNotIn("Нотпад", json.dumps(report, ensure_ascii=False))
+
+    def test_gate_uses_raw_prediction_and_short_audio_only(self):
+        short = b"\x01\x00\x00\x00" * 80000
+        cases = [(short, "Нотпад нээ"), (short, "Тооны машин нээ"),
+                 (short, "Тэмдэглэлийн дэвтэр нээ"), (short, "БИТГИЙ нээ!"),
+                 (short, "Баярлалаа"), (short + b"\0\0", "Бүү нээ")]
+        decode = Mock(side_effect=["Тооны машин нээ", "Тооны машин\nнээ",
+                                   "Нотпад нээ.", "Тооны машин нээ",
+                                   "Нотпад нээ", "Тооны машин нээ"])
+        result = benchmark(cases, decode)
+        self.assertEqual(result["examples"], 6)
+        self.assertEqual(decode.call_count, 6)
+        self.assertEqual(result["preview_gate"], {
+            "eligible_length": 5, "reference_targets": 3, "missed_target": 1,
+            "changed_target": 1, "unexpected_target": 2,
+            "prohibition_markers": 1, "marker_to_target": 1,
+        })
+
     def test_constant_audio_invalidates_entire_comparison(self):
         valid = self.clip(16000)
         for level in (0, 1, -1, 1234, -32768, 32767):

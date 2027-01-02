@@ -13,6 +13,7 @@ import argparse
 import gc
 import hashlib
 import json
+import re
 from pathlib import Path
 import struct
 import time
@@ -20,7 +21,8 @@ import unicodedata
 import wave
 
 from .whisper_audit import split_counts
-from .whisper_stdio import RATE, has_variation, load
+from .whisper_stdio import MAX_SAMPLES, RATE, has_variation, load
+from .dive_preview import _target
 
 
 def normalize(text):
@@ -75,12 +77,31 @@ def distance(ref, hyp):
 def benchmark(cases, decode):
     """Compute utterance-level edit counts with corpus-level denominators."""
     words = chars = word_errors = char_errors = frames = 0
+    # Score the narrow preview phrase gate only, without running a planner.
+    # Two explicit markers are review signals, not a classifier of intent.
+    gate = dict(eligible_length=0, reference_targets=0, missed_target=0,
+                changed_target=0, unexpected_target=0,
+                prohibition_markers=0, marker_to_target=0)
     elapsed = 0.
     for pcm, ref in cases:
         audio = [v / 32768 for v, in struct.iter_unpack("<h", pcm)]
         start = time.perf_counter()
         prediction = decode(audio)
         elapsed += time.perf_counter() - start
+        if len(audio) <= MAX_SAMPLES:
+            # Folding whitespace here could convert a rejected line break
+            # into an accepted command. WER and CER retain their own rules.
+            expected, actual = _target(ref), _target(prediction)
+            marker = bool(re.search(r"\b(?:бүү|битгий)\b", ref, re.I))
+            gate["eligible_length"] += 1
+            gate["prohibition_markers"] += marker
+            gate["marker_to_target"] += marker and actual is not None
+            if expected is not None:
+                gate["reference_targets"] += 1
+                gate["missed_target"] += actual is None
+                gate["changed_target"] += actual is not None and actual != expected
+            elif actual is not None:
+                gate["unexpected_target"] += 1
         hyp = normalize(prediction)
         frames += len(audio)
         words += len(ref.split())
@@ -88,7 +109,7 @@ def benchmark(cases, decode):
         word_errors += distance(ref.split(), hyp.split())
         char_errors += distance(ref, hyp)
     seconds = frames / RATE
-    return dict(examples=len(cases), seconds=seconds, decode_rtf=elapsed / seconds,
+    return dict(examples=len(cases), preview_gate=gate, seconds=seconds, decode_rtf=elapsed / seconds,
                 wer_percent=round(100 * word_errors / words, 4),
                 cer_percent=round(100 * char_errors / chars, 4))
 
