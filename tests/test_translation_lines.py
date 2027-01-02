@@ -5,6 +5,27 @@ from scripts.translation_lines import checked_translation, serve_lines
 
 
 class TranslationLines(unittest.TestCase):
+    def test_preserve_developer_names_and_uppercase_identifiers(self):
+        for name in ("API", "GraphQL", "JavaScript", "Hoppscotch", "Interceptor", "APP_API_URL"):
+            with self.subTest(name=name):
+                source = "Check " + name
+                valid = name + " шалгах"
+                self.assertEqual(checked_translation(source, valid), valid)
+                self.assertFalse(checked_translation(source, name.lower() + " шалгах"))
+                self.assertFalse(checked_translation(source, "Шалгах"))
+        self.assertFalse(checked_translation("Set APP_API_URL", "APP_URL тохируулах"))
+        self.assertTrue(checked_translation("GraphQL settings", "GraphQL-ийн тохиргоо"))
+
+    def test_image_formats_are_ordered_and_case_sensitive(self):
+        source = "Choose a format (GIF, WebP or TIFF)"
+        valid = "Формат сонгох (GIF, WebP эсвэл TIFF)"
+        self.assertEqual(checked_translation(source, valid), valid)
+        for change in ("TIFF", "webp", "WebP2", "WebP, WebP", ""):
+            with self.subTest(change=change):
+                self.assertFalse(checked_translation(source, valid.replace("WebP", change)))
+        self.assertFalse(checked_translation(source, "Формат сонгох (WebP, GIF эсвэл TIFF)"))
+        self.assertFalse(checked_translation("Save image", "GIF зураг хадгалах"))
+
     def test_preserve_storage_and_transfer_rate(self):
         for value in ("%.1f", "2.5", "{rate}"):
             for unit in ("MB", "МБ", "ГБ", "KB"):

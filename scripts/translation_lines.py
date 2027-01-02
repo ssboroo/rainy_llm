@@ -37,7 +37,11 @@ _TOKEN = re.compile(
     + r"|(?-i:\bUV(?:[0-9]+)?\b|\bUV(?=s\b))"
     + r"|(?a-i:\b(?:CSS|JSX|OBJ|UTF-(?:8|(?:16|32)(?:LE|BE)?))\b)"
     + r"|(?a-i:\b(?:SQL|MySQL|InnoDB|SSL)\b)"
-    + r"|(?-i:\b(?:Eye of GNOME|GNOME|Nautilus|Metacity|MIME|libgtop|HTTPS?|URL|URI|ID|RSS|OK|JPEG|PNG)\b)"
+    + r"|(?-i:\b(?:Eye of GNOME|GNOME|Nautilus|Metacity|MIME|libgtop|HTTPS?|URL|URI|ID|RSS|OK)\b)"
+    + r"|(?-i:\b(?:JPEG|PNG|GIF|WebP|TIFF)\b)"
+    + r"|(?-i:\b(?:API|GraphQL|JavaScript|Hoppscotch|Interceptor)\b)"
+    # Keep uppercase environment names whole, including their underscores.
+    + r"|(?-i:\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b)"
     + r"|(?-i:\b(?:[KMGT]i?B|[КМГТ]Б))" + _DENOMINATOR
     + r"|(?a:\[(?:mm|cm|[kmg]?Pa)\]|\b(?:[23]D|DXF|SVG|BIM|ASMT|CSV|ASCII)\b)"
     # A key chord takes precedence. Preserve uppercase axis and vector
