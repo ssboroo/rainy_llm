@@ -16,6 +16,21 @@ class TranslationLines(unittest.TestCase):
         self.assertFalse(checked_translation("Set APP_API_URL", "APP_URL тохируулах"))
         self.assertTrue(checked_translation("GraphQL settings", "GraphQL-ийн тохиргоо"))
 
+    def test_document_and_sync_labels(self):
+        for name in ("Penpot", "Syncthing", "PDF"):
+            source = name + " viewer"
+            self.assertTrue(checked_translation(source, name + "-ийн цонх"))
+            for bad in ("Other", name.lower(), name + "2", name + " " + name):
+                with self.subTest(name=name, bad=bad):
+                    self.assertFalse(checked_translation(source, bad + " цонх"))
+        source = "Save copies (.svg + .json)"
+        self.assertTrue(checked_translation(source, "Хуулбар хадгалах (.svg + .json)"))
+        for bad in (".svg - .json", ".svg .json", ".json + .svg", ".svg + .js",
+                    ".svg + .json", "(.svg + .JSON)"):
+            with self.subTest(bad=bad):
+                self.assertFalse(checked_translation(source, "Хадгалах " + bad))
+        self.assertFalse(checked_translation(source, "Хадгалах (.svg - .json)"))
+
     def test_image_formats_are_ordered_and_case_sensitive(self):
         source = "Choose a format (GIF, WebP or TIFF)"
         valid = "Формат сонгох (GIF, WebP эсвэл TIFF)"

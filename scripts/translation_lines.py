@@ -40,6 +40,9 @@ _TOKEN = re.compile(
     + r"|(?-i:\b(?:Eye of GNOME|GNOME|Nautilus|Metacity|MIME|libgtop|HTTPS?|URL|URI|ID|RSS|OK)\b)"
     + r"|(?-i:\b(?:JPEG|PNG|GIF|WebP|TIFF)\b)"
     + r"|(?-i:\b(?:API|GraphQL|JavaScript|Hoppscotch|Interceptor)\b)"
+    + r"|(?-i:\b(?:Penpot|Syncthing|PDF)\b)"
+    # Keep the operator and delimiters of paired file formats together.
+    + r"|\(\.[a-z][a-z0-9]{0,9} *\+ *\.[a-z][a-z0-9]{0,9}\)"
     # Keep uppercase environment names whole, including their underscores.
     + r"|(?-i:\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b)"
     + r"|(?-i:\b(?:[KMGT]i?B|[КМГТ]Б))" + _DENOMINATOR
