@@ -95,9 +95,17 @@ MAILBOX = re.compile(
 )
 
 
+# Preserve complete lookup paths, including their template delimiters.
+LOOKUP = r"\w+(?:\.\w+|\[\w+\])+"
+LOOKUP_FIELD = re.compile(
+    r"\{\{[ \t]*" + LOOKUP + r"[ \t]*\}\}|\$?\{" + LOOKUP + r"(?:![rsa])?(?::[^{}\n]*)?\}"
+)
+
+
 def same_fields(source, translation):
     translation = re.sub(r"\bМБ\b", "MB", translation)
     return (Counter(FIELDS.findall(source)) == Counter(FIELDS.findall(translation))
+            and Counter(LOOKUP_FIELD.findall(source)) == Counter(LOOKUP_FIELD.findall(translation))
             and Counter(CELL_REF.findall(source)) == Counter(CELL_REF.findall(translation))
             and Counter(MAILBOX.findall(source)) == Counter(MAILBOX.findall(translation))
             and web_links(source) == web_links(translation)
