@@ -2,7 +2,8 @@
 
 Usage: python scripts/whisper_audit.py report.json [--train DIR --test DIR --train-count N]
 Use dedicated flat directories of mono 16 kHz PCM16 WAVs, one per example.
-Only identical PCM is detected, not near duplicates or shared speakers.
+PCM comparisons ignore exact zero frames at the edges. They do not
+detect other near duplicates or shared speakers.
 Digit runs are a review signal, not a test of numerical equivalence.
 """
 import argparse
@@ -45,8 +46,28 @@ def audit_report(report):
                 all_digits_absent=missing, digits_only_in_prediction=added)
 
 
-def pcm_digest(path):
-    digest = hashlib.sha256()
+def split_digest(blocks):
+    """Hash PCM16 without digital edge padding, keeping internal pauses."""
+    running = hashlib.sha256()
+    last_signal = None
+    for block in blocks:
+        if len(block) % 2:
+            raise ValueError("Incomplete PCM frame")
+        if last_signal is None:
+            leading = len(block) - len(block.lstrip(b"\0"))
+            block = block[leading - leading % 2:]
+        # Round outward to retain both bytes of each nonzero sample.
+        end = len(block.rstrip(b"\0"))
+        end += end % 2
+        if end:
+            running.update(block[:end])
+            last_signal = running.copy()
+        # A later nonzero block turns these frames into an internal pause.
+        running.update(block[end:])
+    return (last_signal or running).digest()
+
+
+def _pcm_blocks(path):
     with wave.open(str(path), "rb") as audio:
         if (audio.getnchannels(), audio.getframerate(), audio.getsampwidth()) != (1, 16000, 2):
             raise ValueError("Unsupported WAV format")
@@ -58,11 +79,14 @@ def pcm_digest(path):
             block = audio.readframes(frames)
             if len(block) != frames * 2:
                 raise ValueError("Truncated WAV")
-            digest.update(block)
+            yield block
             remaining -= frames
         if audio.readframes(1):
             raise ValueError("Incomplete PCM frame")
-    return digest.digest()
+
+
+def pcm_digest(path):
+    return split_digest(_pcm_blocks(path))
 
 
 def split_counts(directory):

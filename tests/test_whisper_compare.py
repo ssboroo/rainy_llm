@@ -9,7 +9,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from scripts.whisper_compare import benchmark, load_cases, main
+from scripts.whisper_compare import benchmark, load_cases, main, verify_separation
 from scripts.whisper_stdio import serve
 
 
@@ -25,6 +25,38 @@ class Comparison(unittest.TestCase):
             w.setparams((1, 2, rate, 0, "NONE", ""))
             w.writeframes(pcm)
         return dict(file=name, pcm_sha256=hashlib.sha256(pcm).hexdigest(), reference="Хоёр үг")
+
+    def test_edge_padding_cannot_hide_reused_pcm(self):
+        train = self.root / "train"
+        train.mkdir()
+
+        def write(path, audio):
+            with wave.open(str(path), "wb") as stream:
+                stream.setparams((1, 2, 16000, 0, "NONE", ""))
+                stream.writeframes(audio)
+            return dict(file=path.name, pcm_sha256=hashlib.sha256(audio).hexdigest(),
+                        reference="Жишээ")
+
+        # Both ends contain one zero byte inside a nonzero PCM16 sample.
+        silence = b"\0\0" * 17000
+        signal = struct.pack("<hh", 256, -1) + silence + struct.pack("<h", 1)
+        padded = silence + signal + silence
+        plain = write(self.root / "a.wav", signal)
+        extra = write(self.root / "b.wav", padded)
+        cases = load_cases(self.root, [extra], 1)
+        self.assertEqual(cases[0][0], padded)
+        with self.assertRaises(ValueError):
+            load_cases(self.root, [dict(extra, pcm_sha256=plain["pcm_sha256"])], 1)
+        with self.assertRaises(ValueError):
+            load_cases(self.root, [plain, extra], 2)
+        write(train / "c.wav", signal)
+        with self.assertRaises(ValueError):
+            verify_separation(cases, train, 1)
+        write(train / "c.wav", padded)
+        with self.assertRaises(ValueError):
+            verify_separation(load_cases(self.root, [plain], 1), train, 1)
+        write(train / "c.wav", signal[:4] + signal[6:])
+        self.assertEqual(verify_separation(cases, train, 1)["shared_unique_pcm"], 0)
 
     def test_complete_long_clip_without_raising_command_limit(self):
         n = 12 * 16000

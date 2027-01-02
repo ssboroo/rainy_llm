@@ -7,7 +7,8 @@ Use a reviewed, held-out JSONL manifest beside the clips. Each row supplies
 file (basename), pcm_sha256 (raw little-endian PCM16) and reference. Supply
 complete, independently verified training snapshots as dedicated directories
 of mono 16 kHz PCM16 WAVs. Use the same directory twice for identical splits.
-This checks exact PCM matches only. Only aggregate metrics are printed.
+Split checks ignore zero padding at the edges. Raw manifest hashes and
+decoder inputs include every frame. Only aggregate metrics are printed.
 """
 import argparse
 import gc
@@ -20,7 +21,7 @@ import time
 import unicodedata
 import wave
 
-from .whisper_audit import split_counts
+from .whisper_audit import split_counts, split_digest
 from .whisper_stdio import MAX_SAMPLES, RATE, has_variation, load
 from .dive_preview import _target
 
@@ -58,8 +59,8 @@ def load_cases(root, rows, count):
         # samples for equality only, independent of host byte order.
         if not has_variation(memoryview(pcm).cast("h")):
             raise ValueError("Constant PCM in evaluation set")
-        digest = hashlib.sha256(pcm).hexdigest()
-        if digest != row["pcm_sha256"] or digest in seen:
+        digest = split_digest((pcm,))
+        if hashlib.sha256(pcm).hexdigest() != row["pcm_sha256"] or digest in seen:
             raise ValueError("Audio mismatch or duplicate")
         seen.add(digest)
         cases.append((pcm, reference))
@@ -123,7 +124,7 @@ def verify_separation(cases, directory, count):
     train = split_counts(directory)
     if sum(train.values()) != count:
         raise ValueError("Unexpected training count")
-    if any(hashlib.sha256(pcm).digest() in train for pcm, _ in cases):
+    if any(split_digest((pcm,)) in train for pcm, _ in cases):
         raise ValueError("Evaluation audio found in training split")
     return dict(train_files=count, train_duplicates=count - len(train),
                 shared_unique_pcm=0)

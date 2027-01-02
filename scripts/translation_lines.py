@@ -40,7 +40,7 @@ _TOKEN = re.compile(
     + r"|(?-i:\b(?:Eye of GNOME|GNOME|Nautilus|Metacity|MIME|libgtop|HTTPS?|URL|URI|ID|RSS|OK)\b)"
     + r"|(?-i:\b(?:JPEG|PNG|GIF|WebP|TIFF)\b)"
     + r"|(?-i:\b(?:API|GraphQL|JavaScript|Hoppscotch|Interceptor)\b)"
-    + r"|(?-i:\b(?:Penpot|Syncthing|PDF)\b)"
+    + r"|(?-i:\b(?:Penpot|Syncthing|PDF|Kanboard)\b)"
     + r"|(?-i:\b(?:Git|Gitea)\b|'(?:Home|_Sidebar|_Footer)')"
     # Keep the operator and delimiters of paired file formats together.
     + r"|\(\.[a-z][a-z0-9]{0,9} *\+ *\.[a-z][a-z0-9]{0,9}\)"
@@ -70,6 +70,7 @@ def _source_tokens(text):
     # Enter and Delete can be verbs. A bare Delete menu action is translatable.
     # Normalize the protocol name in "mime type", not the English verb.
     text = re.sub(r"\bmime(?=\s+types?\b)", "MIME", text)
+    text = re.sub(r"\bTask Id\b", "Task ID", text)
     last_key_end = None
     for match in _TOKEN.finditer(text):
         if match[0].lower() in {"enter", "delete"}:

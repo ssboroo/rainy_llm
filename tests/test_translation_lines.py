@@ -5,6 +5,16 @@ from scripts.translation_lines import checked_translation, serve_lines
 
 
 class TranslationLines(unittest.TestCase):
+    def test_task_identifiers_and_board_name(self):
+        source = "Kanboard: Task Id %d"
+        valid = "Kanboard дээрх ажлын ID %d"
+        self.assertEqual(checked_translation(source, valid), valid)
+        for part in ("Kanboard", "ID", "%d"):
+            for replacement in ("", "Other", part + " " + part):
+                self.assertFalse(checked_translation(source, valid.replace(part, replacement)))
+        self.assertTrue(checked_translation("Task Ideas", "Ажлын санаанууд"))
+        self.assertFalse(checked_translation("Task ID", "Ажлын Id"))
+
     def test_repository_and_reserved_wiki_names(self):
         source = "Read Gitea notes on Git and '_Sidebar'"
         valid = "Gitea-аас Git болон '_Sidebar' тухай унших"
