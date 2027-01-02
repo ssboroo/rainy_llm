@@ -132,6 +132,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--strict-chain-eval", action="store_true",
                         help="Reject extra evaluation chains with training action sequences, ignoring parameters")
+    parser.add_argument("--strict-lens-provenance", action="store_true",
+                        help="Require provenance on every Lens row, including legacy batches")
     parser.add_argument("--base", required=True, type=Path)
     parser.add_argument("--add", required=True, action="append", type=Path)
     parser.add_argument("--eval", required=True, type=Path)
@@ -163,6 +165,7 @@ def main() -> int:
         return records
 
     baseline = read_jsonl(args.base)
+    training_batches = [baseline]
     additions = []
     batches = []
     seen_paths = {args.base.resolve()}
@@ -174,6 +177,7 @@ def main() -> int:
         if not batch:
             parser.error(f"Empty training batch: {path}")
         batches.append({"path": str(path), "rows": len(batch)})
+        training_batches.append(batch)
         additions.extend(batch)
     rows = baseline + additions
     try:
@@ -227,7 +231,15 @@ def main() -> int:
 
     # Legacy batches have no per-row provenance. Do not infer approval for
     # explicitly tagged candidates from successful schema checks.
+    # A partially tagged batch cannot silently treat missing labels as legacy.
+    missing_lens = 0
     pending = 0
+    for batch in training_batches:
+        lens = [r for r in batch if r["product"] == "rainylens"]
+        missing = sum("provenance" not in r for r in lens)
+        missing_lens += missing
+        if args.strict_lens_provenance or missing < len(lens):
+            pending += missing
     for row in rows:
         if "provenance" not in row:
             continue
@@ -249,6 +261,7 @@ def main() -> int:
         "baseline": len(baseline),
         "batches": batches,
         "pending_review": pending,
+        "lens_without_provenance": missing_lens,
         "extra_chain_ids_with_training_actions": sorted(shared_sequences),
         "extra_chain_ids_seen_in_training": sorted(shared_plans),
         "held_out": len(held_keys),
