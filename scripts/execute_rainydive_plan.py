@@ -1,6 +1,7 @@
 """Execute validated RainyDive plans through explicitly registered handlers."""
 from dataclasses import dataclass
 from typing import Callable, Literal
+import inspect
 import json
 
 from scripts.build_rainydive_lens_dataset import validate_dive_json
@@ -43,6 +44,17 @@ def unique_fields(pairs):
     return result
 
 
+def synchronous(callback):
+    """Reject deferred callbacks before an earlier step can change state."""
+    if not callable(callback):
+        return False
+    for fn in (callback, type(callback).__call__):
+        if (inspect.iscoroutinefunction(fn) or inspect.isasyncgenfunction(fn)
+                or inspect.isgeneratorfunction(fn)):
+            return False
+    return True
+
+
 def execute_plan(
     text: str,
     handlers: dict[str, ActionHandler],
@@ -76,7 +88,7 @@ def execute_plan(
             return PlanResult(0, "unsupported_action")
         # Check the whole registry subset before any side effects.
         if (not isinstance(handler, ActionHandler)
-                or not callable(handler.run) or not callable(handler.verify)
+                or not synchronous(handler.run) or not synchronous(handler.verify)
                 or type(handler.requires_confirmation) is not bool
                 or type(handler.retry_safe) is not bool):
             return PlanResult(0, "invalid_handler")
@@ -84,7 +96,7 @@ def execute_plan(
 
     # A host without an approval channel cannot finish this plan.
     # Keep actual decisions just in time, after preceding steps verify.
-    if not callable(confirm) and any(
+    if not synchronous(confirm) and any(
         handler.requires_confirmation or action not in LOW_RISK
         for action, _, handler in resolved
     ):
