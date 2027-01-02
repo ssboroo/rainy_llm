@@ -50,10 +50,18 @@ def unique_fields(pairs):
     return result
 
 
+# Keep this standalone validator usable without the optional executor.
+UNSAFE_PARAM = re.compile(r"[\x00\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069\ud800-\udfff]")
+
+
 def training_plan(text):
     plan = json.loads(text, object_pairs_hook=unique_fields)
     if validate_dive_json(text) or len(plan.get("steps", [])) > 20:
         raise ValueError("Invalid or oversized training command")
+    for step in plan.get("steps", [plan]):
+        for value in step["params"].values():
+            if isinstance(value, str) and UNSAFE_PARAM.search(value):
+                raise ValueError("Unsafe command parameter in training data")
     return json.dumps(plan, sort_keys=True)
 
 
@@ -102,9 +110,13 @@ LOOKUP_FIELD = re.compile(
 )
 
 
+REPO_LABEL = re.compile(r"\b(?:Git|Gitea)\b|'(?:Home|_Sidebar|_Footer)'")
+
+
 def same_fields(source, translation):
     translation = re.sub(r"\bМБ\b", "MB", translation)
     return (Counter(FIELDS.findall(source)) == Counter(FIELDS.findall(translation))
+            and Counter(REPO_LABEL.findall(source)) == Counter(REPO_LABEL.findall(translation))
             and Counter(LOOKUP_FIELD.findall(source)) == Counter(LOOKUP_FIELD.findall(translation))
             and Counter(CELL_REF.findall(source)) == Counter(CELL_REF.findall(translation))
             and Counter(MAILBOX.findall(source)) == Counter(MAILBOX.findall(translation))
