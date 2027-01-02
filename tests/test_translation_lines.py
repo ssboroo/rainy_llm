@@ -65,8 +65,19 @@ class TranslationLines(unittest.TestCase):
                 self.assertFalse(checked_translation(source, bad + " нээх"))
         self.assertTrue(checked_translation("A garden gnome", "Цэцэрлэгийн одой"))
 
+    def test_printf_length_and_conversion_are_one_token(self):
+        for fmt in ("%ld", "%lld", "%zu", "%hd", "%hhu", "%ls", "%08lx", "%2$.3Lf"):
+            source = "Size: " + fmt
+            target = "Хэмжээ: " + fmt
+            self.assertEqual(checked_translation(source, target), target)
+            for bad in ("%", "%lu", "%d", "%l", ""):
+                with self.subTest(fmt=fmt, bad=bad):
+                    self.assertFalse(checked_translation(source, "Хэмжээ: " + bad))
+        self.assertFalse(checked_translation("Values %ld, %lu", "Утга %lu, %ld"))
+        self.assertTrue(checked_translation("Values %2$ld, %1$lu", "Утга %1$lu, %2$ld"))
+
     def test_desktop_names_and_mime(self):
-        for source, label in (("GNOME settings", "GNOME"), ("Restart Nautilus", "Nautilus"),
+        for source, label in (("GNOME settings", "GNOME"), ("Start Metacity", "Metacity"), ("Restart Nautilus", "Nautilus"),
                               ("Read MIME", "MIME"), ("Select mime type", "MIME")):
             target = f"{label} шалгах"
             self.assertEqual(checked_translation(source, target), target)

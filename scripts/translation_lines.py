@@ -17,7 +17,9 @@ _BYTES = r"(?:(?a:(?:[kmgt]i?)?B)|[КМГТ]Б)" + _DENOMINATOR
 # Match a unit with its value so that swapping two units cannot preserve
 # the token counts. Keep the original spelling, case and spacing.
 _VALUE = (
-    r"(?:\{[A-Za-z0-9_.:-]+\}|%(?:\d+\$)?[-+#]*\d*(?:\.\d+)?[diufgesxXv]"
+    r"(?:\{[A-Za-z0-9_.:-]+\}|%(?:\d+\$)?[-+#]*\d*(?:\.\d+)?"
+    # Keep the printf length modifier attached to its conversion.
+    r"(?a:(?:hh|ll|[hljzt])?[diuox]|l?[cs]|L?[fega]|v)"
     r"|[+−-]?\d+(?:[.,:/]\d+)*)"
     r"(?:[ \u00a0]*(?:(?:кг|км|(?a:kg|km))(?!\w)"
     + "|" + _BYTES
@@ -35,7 +37,7 @@ _TOKEN = re.compile(
     + r"|(?-i:\bUV(?:[0-9]+)?\b|\bUV(?=s\b))"
     + r"|(?a-i:\b(?:CSS|JSX|OBJ|UTF-(?:8|(?:16|32)(?:LE|BE)?))\b)"
     + r"|(?a-i:\b(?:SQL|MySQL|InnoDB|SSL)\b)"
-    + r"|(?-i:\b(?:Eye of GNOME|GNOME|Nautilus|MIME|libgtop|HTTPS?|URL|URI|ID|RSS|OK|JPEG|PNG)\b)"
+    + r"|(?-i:\b(?:Eye of GNOME|GNOME|Nautilus|Metacity|MIME|libgtop|HTTPS?|URL|URI|ID|RSS|OK|JPEG|PNG)\b)"
     + r"|(?-i:\b(?:[KMGT]i?B|[КМГТ]Б))" + _DENOMINATOR
     + r"|(?a:\[(?:mm|cm|[kmg]?Pa)\]|\b(?:[23]D|DXF|SVG|BIM|ASMT|CSV|ASCII)\b)"
     # A key chord takes precedence. Preserve uppercase axis and vector
