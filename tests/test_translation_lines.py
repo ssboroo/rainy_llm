@@ -5,6 +5,18 @@ from scripts.translation_lines import checked_translation, serve_lines
 
 
 class TranslationLines(unittest.TestCase):
+    def test_repository_and_reserved_wiki_names(self):
+        source = "Read Gitea notes on Git and '_Sidebar'"
+        valid = "Gitea-аас Git болон '_Sidebar' тухай унших"
+        self.assertEqual(checked_translation(source, valid), valid)
+        for name in ("Gitea", "Git ", "'_Sidebar'"):
+            for change in ("", name.lower(), "Other"):
+                self.assertFalse(checked_translation(source, valid.replace(name, change)))
+        for name in ("'Home'", "'_Footer'"):
+            self.assertFalse(checked_translation("Rename " + name, "Нэр өөрчлөх"))
+        self.assertTrue(checked_translation("Home page", "Нүүр хуудас"))
+        self.assertTrue(checked_translation("Ctrl+Home", "Ctrl+Home дарна уу"))
+
     def test_preserve_developer_names_and_uppercase_identifiers(self):
         for name in ("API", "GraphQL", "JavaScript", "Hoppscotch", "Interceptor", "APP_API_URL"):
             with self.subTest(name=name):

@@ -41,6 +41,7 @@ _TOKEN = re.compile(
     + r"|(?-i:\b(?:JPEG|PNG|GIF|WebP|TIFF)\b)"
     + r"|(?-i:\b(?:API|GraphQL|JavaScript|Hoppscotch|Interceptor)\b)"
     + r"|(?-i:\b(?:Penpot|Syncthing|PDF)\b)"
+    + r"|(?-i:\b(?:Git|Gitea)\b|'(?:Home|_Sidebar|_Footer)')"
     # Keep the operator and delimiters of paired file formats together.
     + r"|\(\.[a-z][a-z0-9]{0,9} *\+ *\.[a-z][a-z0-9]{0,9}\)"
     # Keep uppercase environment names whole, including their underscores.
@@ -122,7 +123,7 @@ def checked_translation(source, answer):
         return [t for t in seq if t[0] in "+−-" or t[0].isdigit() or (t.startswith("%") and "$" not in t)]
 
     def labels(seq):
-        return [t for t in seq if t[0].isalpha() or t.startswith(("#", "[", "*.", ".", "("))]
+        return [t for t in seq if t[0].isalpha() or t.startswith(("#", "[", "*.", ".", "(", "'"))]
 
     if positional(before) != positional(after) or labels(before) != labels(after):
         return ""
