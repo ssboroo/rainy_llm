@@ -134,6 +134,8 @@ def main() -> int:
                         help="Reject extra evaluation chains with training action sequences, ignoring parameters")
     parser.add_argument("--strict-lens-provenance", action="store_true",
                         help="Require provenance on every Lens row, including legacy batches")
+    parser.add_argument("--dive-only", action="store_true",
+                        help="Validate both products but export only RainyDive rows")
     parser.add_argument("--base", required=True, type=Path)
     parser.add_argument("--add", required=True, action="append", type=Path)
     parser.add_argument("--eval", required=True, type=Path)
@@ -234,6 +236,7 @@ def main() -> int:
     # A partially tagged batch cannot silently treat missing labels as legacy.
     missing_lens = 0
     pending = 0
+    pending_dive = 0
     for batch in training_batches:
         lens = [r for r in batch if r["product"] == "rainylens"]
         missing = sum("provenance" not in r for r in lens)
@@ -253,11 +256,20 @@ def main() -> int:
                 or missing_declaration(meta["license"])
                 or missing_declaration(meta["source"])):
             pending += 1
+            if row["product"] == "rainydive":
+                pending_dive += 1
+
+    selected = [r for r in rows if r["product"] == "rainydive"] if args.dive_only else rows
+    blocked = pending_dive if args.dive_only else pending
     if args.out:
-        if pending:
-            parser.error(f"{pending} rows require review or license information")
-        write_jsonl(args.out, rows)
+        if not selected:
+            parser.error("No training rows selected")
+        if blocked:
+            parser.error(f"{blocked} rows require review or license information")
+        write_jsonl(args.out, selected)
     print(json.dumps({
+        "exported_rows": len(selected) if args.out else 0,
+        "selected_pending_review": blocked,
         "baseline": len(baseline),
         "batches": batches,
         "pending_review": pending,
