@@ -136,6 +136,8 @@ def main() -> int:
                         help="Require provenance on every Lens row, including legacy batches")
     parser.add_argument("--dive-only", action="store_true",
                         help="Validate both products but export only RainyDive rows")
+    parser.add_argument("--review-locations", action="store_true",
+                        help="Include file, physical line and reasons for blocked rows in check-only JSON")
     parser.add_argument("--base", required=True, type=Path)
     parser.add_argument("--add", required=True, action="append", type=Path)
     parser.add_argument("--eval", required=True, type=Path)
@@ -146,6 +148,9 @@ def main() -> int:
                         help="Validate candidate rows without exporting training data")
     args = parser.parse_args()
 
+    if args.review_locations and not args.check_only:
+        parser.error("--review-locations requires --check-only")
+    locations = {}
     inputs = [args.base, *args.add, args.eval, *args.extra_eval]
     if args.out and (args.out.exists() or args.out.resolve() in {path.resolve() for path in inputs}):
         parser.error("--out must be a new file")
@@ -163,6 +168,8 @@ def main() -> int:
                         raise ValueError("Expected a JSON object")
                 except ValueError as exc:
                     parser.error(f"{path}:{number}: {exc}")
+                if args.review_locations:
+                    locations[id(row)] = (str(path), number)
                 records.append(row)
         return records
 
@@ -237,27 +244,36 @@ def main() -> int:
     missing_lens = 0
     pending = 0
     pending_dive = 0
+    review_locations = []
     for batch in training_batches:
-        lens = [r for r in batch if r["product"] == "rainylens"]
-        missing = sum("provenance" not in r for r in lens)
-        missing_lens += missing
-        if args.strict_lens_provenance or missing < len(lens):
-            pending += missing
-    for row in rows:
-        if "provenance" not in row:
-            continue
-        meta = row["provenance"]
-        if not isinstance(meta, dict) or not all(
-            isinstance(meta.get(k), str) and meta[k].strip()
-            for k in ("source", "license", "review")
-        ):
-            parser.error("Invalid provenance metadata")
-        if (meta["review"] != "approved"
-                or missing_declaration(meta["license"])
-                or missing_declaration(meta["source"])):
-            pending += 1
-            if row["product"] == "rainydive":
-                pending_dive += 1
+        require_lens = args.strict_lens_provenance or any(
+            r["product"] == "rainylens" and "provenance" in r for r in batch)
+        for row in batch:
+            reasons = []
+            if "provenance" not in row:
+                if row["product"] != "rainylens":
+                    continue
+                missing_lens += 1
+                if require_lens:
+                    reasons.append("missing_provenance")
+            else:
+                meta = row["provenance"]
+                if not isinstance(meta, dict) or not all(
+                    isinstance(meta.get(k), str) and meta[k].strip()
+                    for k in ("source", "license", "review")
+                ):
+                    parser.error("Invalid provenance metadata")
+                if meta["review"] != "approved":
+                    reasons.append("review")
+                reasons.extend(k for k in ("license", "source") if missing_declaration(meta[k]))
+            if reasons:
+                pending += 1
+                if row["product"] == "rainydive":
+                    pending_dive += 1
+                if args.review_locations:
+                    path, number = locations[id(row)]
+                    review_locations.append({"path": path, "line": number,
+                                             "product": row["product"], "reasons": reasons})
 
     selected = [r for r in rows if r["product"] == "rainydive"] if args.dive_only else rows
     blocked = pending_dive if args.dive_only else pending
@@ -268,6 +284,7 @@ def main() -> int:
             parser.error(f"{blocked} rows require review or license information")
         write_jsonl(args.out, selected)
     print(json.dumps({
+        **({"review_locations": review_locations} if args.review_locations else {}),
         "exported_rows": len(selected) if args.out else 0,
         "selected_pending_review": blocked,
         "baseline": len(baseline),
